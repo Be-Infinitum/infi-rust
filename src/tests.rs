@@ -700,9 +700,18 @@ fn wallet_response_picks_the_matching_variant() {
 
 #[test]
 fn every_contract_operation_has_a_client_method() {
-    assert_eq!(OPERATIONS.len(), 28);
+    let contract: serde_json::Value =
+        serde_json::from_str(include_str!("../api/openapi.sdk.json")).unwrap();
+    let want = contract["paths"]
+        .as_object()
+        .unwrap()
+        .values()
+        .flat_map(|item| item.as_object().unwrap().keys())
+        .filter(|k| ["get", "put", "post", "delete", "patch"].contains(&k.as_str()))
+        .count();
+    assert_eq!(OPERATIONS.len(), want);
     let ids: std::collections::HashSet<_> = OPERATIONS.iter().map(|o| o.operation_id).collect();
-    assert_eq!(ids.len(), 28);
+    assert_eq!(ids.len(), want);
     for o in OPERATIONS {
         assert_eq!(o.operation_id, format!("{}_{}", o.tag, o.method));
         assert!(o.path.starts_with("/v1/"), "{}", o.path);
