@@ -29,6 +29,11 @@ impl Client {
         CustomersService { c: self.clone() }
     }
 
+    /// Operations of the `licenses` tag.
+    pub fn licenses(&self) -> LicensesService {
+        LicensesService { c: self.clone() }
+    }
+
     /// Operations of the `links` tag.
     pub fn links(&self) -> LinksService {
         LinksService { c: self.clone() }
@@ -42,6 +47,11 @@ impl Client {
     /// Operations of the `products` tag.
     pub fn products(&self) -> ProductsService {
         ProductsService { c: self.clone() }
+    }
+
+    /// Operations of the `subscriptions` tag.
+    pub fn subscriptions(&self) -> SubscriptionsService {
+        SubscriptionsService { c: self.clone() }
     }
 
     /// Operations of the `usage` tag.
@@ -79,6 +89,12 @@ pub struct CustomersService {
     c: Client,
 }
 
+/// Operations of the `licenses` tag (`client.licenses()`).
+#[derive(Debug, Clone)]
+pub struct LicensesService {
+    c: Client,
+}
+
 /// Operations of the `links` tag (`client.links()`).
 #[derive(Debug, Clone)]
 pub struct LinksService {
@@ -94,6 +110,12 @@ pub struct PaymentsService {
 /// Operations of the `products` tag (`client.products()`).
 #[derive(Debug, Clone)]
 pub struct ProductsService {
+    c: Client,
+}
+
+/// Operations of the `subscriptions` tag (`client.subscriptions()`).
+#[derive(Debug, Clone)]
+pub struct SubscriptionsService {
     c: Client,
 }
 
@@ -519,6 +541,87 @@ impl CustomersService {
     }
 }
 
+/// The parameters of `licenses_activate`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LicensesActivateInput {
+    pub body: LicenseActivateRequest,
+}
+
+impl LicensesService {
+    /// POST /v1/licenses/activate (scope licenses:write): Activate a license key on one instance (a machine, a site)
+    pub async fn activate(
+        &self,
+        input: LicensesActivateInput,
+    ) -> Result<LicenseActivatedResponse, Error> {
+        self.activate_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`activate`](Self::activate), with call options (idempotency key, `If-Match`, channel).
+    pub async fn activate_with(
+        &self,
+        input: LicensesActivateInput,
+        opts: CallOptions,
+    ) -> Result<LicenseActivatedResponse, Error> {
+        let mut req = Request::new("POST", "/v1/licenses/activate");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The parameters of `licenses_deactivate`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LicensesDeactivateInput {
+    pub body: LicenseDeactivateRequest,
+}
+
+impl LicensesService {
+    /// POST /v1/licenses/deactivate (scope licenses:write): Free an instance's slot
+    pub async fn deactivate(
+        &self,
+        input: LicensesDeactivateInput,
+    ) -> Result<LicenseDeactivatedResponse, Error> {
+        self.deactivate_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`deactivate`](Self::deactivate), with call options (idempotency key, `If-Match`, channel).
+    pub async fn deactivate_with(
+        &self,
+        input: LicensesDeactivateInput,
+        opts: CallOptions,
+    ) -> Result<LicenseDeactivatedResponse, Error> {
+        let mut req = Request::new("POST", "/v1/licenses/deactivate");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The parameters of `licenses_validate`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LicensesValidateInput {
+    pub body: LicenseValidateRequest,
+}
+
+impl LicensesService {
+    /// POST /v1/licenses/validate (scope licenses:write): Check whether a license key (and one of its instances) unlocks the app now
+    pub async fn validate(
+        &self,
+        input: LicensesValidateInput,
+    ) -> Result<LicenseValidatedResponse, Error> {
+        self.validate_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`validate`](Self::validate), with call options (idempotency key, `If-Match`, channel).
+    pub async fn validate_with(
+        &self,
+        input: LicensesValidateInput,
+        opts: CallOptions,
+    ) -> Result<LicenseValidatedResponse, Error> {
+        let mut req = Request::new("POST", "/v1/licenses/validate");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
 /// The path parameters of `links_get_draft`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LinksGetDraftPath {
@@ -936,6 +1039,196 @@ impl ProductsService {
     }
 }
 
+/// The query parameters of `subscriptions_list`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsListQuery {
+    /// `status`
+    pub status: Option<String>,
+    /// `customerId`
+    pub customer_id: Option<String>,
+    /// `limit`
+    pub limit: Option<i64>,
+    /// `cursor`
+    pub cursor: Option<String>,
+}
+
+/// The parameters of `subscriptions_list`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsListInput {
+    pub query: SubscriptionsListQuery,
+}
+
+impl SubscriptionsService {
+    /// GET /v1/subscriptions (scope subscriptions:read): List subscriptions
+    pub async fn list(
+        &self,
+        input: SubscriptionsListInput,
+    ) -> Result<SubscriptionsListResponse, Error> {
+        self.list_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`list`](Self::list), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_with(
+        &self,
+        input: SubscriptionsListInput,
+        opts: CallOptions,
+    ) -> Result<SubscriptionsListResponse, Error> {
+        let mut req = Request::new("GET", "/v1/subscriptions");
+        if let Some(v) = input.query.status {
+            req.query("status", v);
+        }
+        if let Some(v) = input.query.customer_id {
+            req.query("customerId", v);
+        }
+        if let Some(v) = input.query.limit {
+            req.query("limit", v);
+        }
+        if let Some(v) = input.query.cursor {
+            req.query("cursor", v);
+        }
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `subscriptions_get`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsGetPath {
+    /// `subscriptionId`
+    pub subscription_id: String,
+}
+
+/// The parameters of `subscriptions_get`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsGetInput {
+    pub path: SubscriptionsGetPath,
+}
+
+impl SubscriptionsService {
+    /// GET /v1/subscriptions/{subscriptionId} (scope subscriptions:read): Get a subscription
+    pub async fn get(&self, input: SubscriptionsGetInput) -> Result<PublicSubscription, Error> {
+        self.get_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`get`](Self::get), with call options (idempotency key, `If-Match`, channel).
+    pub async fn get_with(
+        &self,
+        input: SubscriptionsGetInput,
+        opts: CallOptions,
+    ) -> Result<PublicSubscription, Error> {
+        let mut req = Request::new("GET", "/v1/subscriptions/{subscriptionId}");
+        req.path_param("subscriptionId", input.path.subscription_id);
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `subscriptions_cancel`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsCancelPath {
+    /// `subscriptionId`
+    pub subscription_id: String,
+}
+
+/// The parameters of `subscriptions_cancel`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsCancelInput {
+    pub path: SubscriptionsCancelPath,
+    pub body: Option<SubscriptionCancelRequest>,
+}
+
+impl SubscriptionsService {
+    /// POST /v1/subscriptions/{subscriptionId}/cancel (scope subscriptions:write): Cancel a subscription
+    pub async fn cancel(
+        &self,
+        input: SubscriptionsCancelInput,
+    ) -> Result<PublicSubscription, Error> {
+        self.cancel_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`cancel`](Self::cancel), with call options (idempotency key, `If-Match`, channel).
+    pub async fn cancel_with(
+        &self,
+        input: SubscriptionsCancelInput,
+        opts: CallOptions,
+    ) -> Result<PublicSubscription, Error> {
+        let mut req = Request::new("POST", "/v1/subscriptions/{subscriptionId}/cancel");
+        req.path_param("subscriptionId", input.path.subscription_id);
+        if let Some(b) = &input.body {
+            req.json_body(b)?;
+        }
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `subscriptions_change_option`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsChangeOptionPath {
+    /// `subscriptionId`
+    pub subscription_id: String,
+}
+
+/// The parameters of `subscriptions_change_option`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsChangeOptionInput {
+    pub path: SubscriptionsChangeOptionPath,
+    pub body: SubscriptionChangeOptionRequest,
+}
+
+impl SubscriptionsService {
+    /// POST /v1/subscriptions/{subscriptionId}/change-option (scope subscriptions:write): Move a subscription to another price option
+    pub async fn change_option(
+        &self,
+        input: SubscriptionsChangeOptionInput,
+    ) -> Result<PublicSubscription, Error> {
+        self.change_option_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`change_option`](Self::change_option), with call options (idempotency key, `If-Match`, channel).
+    pub async fn change_option_with(
+        &self,
+        input: SubscriptionsChangeOptionInput,
+        opts: CallOptions,
+    ) -> Result<PublicSubscription, Error> {
+        let mut req = Request::new("POST", "/v1/subscriptions/{subscriptionId}/change-option");
+        req.path_param("subscriptionId", input.path.subscription_id);
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `subscriptions_uncancel`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsUncancelPath {
+    /// `subscriptionId`
+    pub subscription_id: String,
+}
+
+/// The parameters of `subscriptions_uncancel`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SubscriptionsUncancelInput {
+    pub path: SubscriptionsUncancelPath,
+}
+
+impl SubscriptionsService {
+    /// POST /v1/subscriptions/{subscriptionId}/uncancel (scope subscriptions:write): Undo a cancellation at the period end
+    pub async fn uncancel(
+        &self,
+        input: SubscriptionsUncancelInput,
+    ) -> Result<PublicSubscription, Error> {
+        self.uncancel_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`uncancel`](Self::uncancel), with call options (idempotency key, `If-Match`, channel).
+    pub async fn uncancel_with(
+        &self,
+        input: SubscriptionsUncancelInput,
+        opts: CallOptions,
+    ) -> Result<PublicSubscription, Error> {
+        let mut req = Request::new("POST", "/v1/subscriptions/{subscriptionId}/uncancel");
+        req.path_param("subscriptionId", input.path.subscription_id);
+        self.c.execute(req, &opts).await
+    }
+}
+
 /// The query parameters of `usage_get`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UsageGetQuery {
@@ -1160,6 +1453,30 @@ pub const OPERATIONS: &[Operation] = &[
         scope: "customers:write",
     },
     Operation {
+        operation_id: "licenses_activate",
+        tag: "licenses",
+        method: "activate",
+        http_method: "POST",
+        path: "/v1/licenses/activate",
+        scope: "licenses:write",
+    },
+    Operation {
+        operation_id: "licenses_deactivate",
+        tag: "licenses",
+        method: "deactivate",
+        http_method: "POST",
+        path: "/v1/licenses/deactivate",
+        scope: "licenses:write",
+    },
+    Operation {
+        operation_id: "licenses_validate",
+        tag: "licenses",
+        method: "validate",
+        http_method: "POST",
+        path: "/v1/licenses/validate",
+        scope: "licenses:write",
+    },
+    Operation {
         operation_id: "links_get_draft",
         tag: "links",
         method: "get_draft",
@@ -1246,6 +1563,46 @@ pub const OPERATIONS: &[Operation] = &[
         http_method: "POST",
         path: "/v1/products/{productId}/deliverable/upload",
         scope: "products:write",
+    },
+    Operation {
+        operation_id: "subscriptions_list",
+        tag: "subscriptions",
+        method: "list",
+        http_method: "GET",
+        path: "/v1/subscriptions",
+        scope: "subscriptions:read",
+    },
+    Operation {
+        operation_id: "subscriptions_get",
+        tag: "subscriptions",
+        method: "get",
+        http_method: "GET",
+        path: "/v1/subscriptions/{subscriptionId}",
+        scope: "subscriptions:read",
+    },
+    Operation {
+        operation_id: "subscriptions_cancel",
+        tag: "subscriptions",
+        method: "cancel",
+        http_method: "POST",
+        path: "/v1/subscriptions/{subscriptionId}/cancel",
+        scope: "subscriptions:write",
+    },
+    Operation {
+        operation_id: "subscriptions_change_option",
+        tag: "subscriptions",
+        method: "change_option",
+        http_method: "POST",
+        path: "/v1/subscriptions/{subscriptionId}/change-option",
+        scope: "subscriptions:write",
+    },
+    Operation {
+        operation_id: "subscriptions_uncancel",
+        tag: "subscriptions",
+        method: "uncancel",
+        http_method: "POST",
+        path: "/v1/subscriptions/{subscriptionId}/uncancel",
+        scope: "subscriptions:write",
     },
     Operation {
         operation_id: "usage_get",

@@ -330,6 +330,34 @@
         },
         "description": "What buying the product grants"
       },
+      "AffiliateCommissionList": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "properties": {
+                "commissions": {
+                  "items": {
+                    "$ref": "#/components/schemas/AffiliateCommissionLine"
+                  },
+                  "type": "array"
+                },
+                "totals": {
+                  "items": {
+                    "$ref": "#/components/schemas/AffiliateCommissionTotal"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "commissions",
+                "totals"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Commissions and their totals per currency"
+      },
       "BadGateway": {
         "content": {
           "application/json": {
@@ -466,6 +494,91 @@
         },
         "description": "Publishing needs `If-Match` with the draft hash you reviewed."
       },
+      "LicenseActivated": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseAnswer"
+                },
+                {
+                  "properties": {
+                    "activated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "activated"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "Lemon Squeezy's activate answer; `activated` false with `error` and `error_code` on a refusal"
+      },
+      "LicenseDeactivated": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseAnswer"
+                },
+                {
+                  "properties": {
+                    "deactivated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "deactivated"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "Lemon Squeezy's deactivate answer"
+      },
+      "LicenseOne": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/License"
+            }
+          }
+        },
+        "description": "A license key"
+      },
+      "LicenseValidated": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicenseAnswer"
+                },
+                {
+                  "properties": {
+                    "valid": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "valid"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "Lemon Squeezy's validate answer"
+      },
       "NotFound": {
         "content": {
           "application/json": {
@@ -536,6 +649,31 @@
         },
         "description": "A challenge was opened (a code is mailed only to a known address)"
       },
+      "ProductLicensePolicy": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/LicensePolicy"
+                },
+                {
+                  "properties": {
+                    "productId": {
+                      "$ref": "#/components/schemas/ProductId"
+                    }
+                  },
+                  "required": [
+                    "productId"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "What a product's sale issues"
+      },
       "RateLimited": {
         "content": {
           "application/json": {
@@ -544,10 +682,28 @@
             }
           }
         },
-        "description": "Rate limit exceeded. Uses the nested middleware envelope, not the flat one. `Retry-After` gives the wait in seconds.\n",
+        "description": "Rate limit exceeded. Uses the nested middleware envelope, not the flat one. `Retry-After` gives the wait in seconds. Authenticated routes allow 1000 requests per minute per account, shared by all of its keys and sessions, and send `X-RateLimit-*` on every response.\n",
         "headers": {
           "Retry-After": {
             "description": "Seconds to wait before retrying.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Limit": {
+            "description": "Requests per minute the account is allowed (1000).",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Remaining": {
+            "description": "Requests left in the account's bucket.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "X-RateLimit-Reset": {
+            "description": "Seconds until the bucket is full again.",
             "schema": {
               "type": "integer"
             }
@@ -580,6 +736,16 @@
           }
         },
         "description": "The statement as a download (`Content-Disposition: attachment`, never cached).\n"
+      },
+      "StoreAffiliateOne": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/StoreAffiliate"
+            }
+          }
+        },
+        "description": "One affiliate"
       },
       "Unauthorized": {
         "content": {
@@ -865,12 +1031,13 @@
           "provider": {
             "enum": [
               "wise",
-              "spherepay"
+              "spherepay",
+              "manual"
             ],
             "type": "string"
           },
           "providerFee": {
-            "description": "SpherePay's fee in paidCurrency, frozen at the send.",
+            "description": "The sending provider's fee in paidCurrency, frozen at the send; 0 when staff sent it by hand.",
             "example": "0.02",
             "nullable": true,
             "type": "string"
@@ -955,7 +1122,7 @@
             "type": "object"
           },
           "cryptoAvailable": {
-            "description": "Wallet (crypto) payouts can be set up on this deployment (SpherePay on and its account active).",
+            "description": "Wallet (crypto) payouts can be set up on this deployment (the key that seals the address is configured).",
             "type": "boolean"
           },
           "destinations": {
@@ -1169,6 +1336,173 @@
         ],
         "type": "object"
       },
+      "AccountReferrals": {
+        "properties": {
+          "canRefer": {
+            "description": "Only an approved Account's code works.",
+            "type": "boolean"
+          },
+          "code": {
+            "example": "ana-cursos",
+            "type": "string"
+          },
+          "earningCount": {
+            "description": "Referred Accounts whose sales paid now still earn a reward.",
+            "type": "integer"
+          },
+          "months": {
+            "example": 12,
+            "type": "integer"
+          },
+          "refereeCount": {
+            "description": "Every Account referred; referees lists the newest.",
+            "type": "integer"
+          },
+          "referees": {
+            "items": {
+              "properties": {
+                "approvedAt": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "earning": {
+                  "description": "A sale paid now still earns a reward.",
+                  "type": "boolean"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "offerEndsAt": {
+                  "format": "date-time",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "referredAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "status": {
+                  "$ref": "#/components/schemas/MorAdmissionStatus"
+                }
+              },
+              "required": [
+                "name",
+                "status",
+                "referredAt",
+                "approvedAt",
+                "offerEndsAt",
+                "earning"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "referrerPercent": {
+            "example": "20",
+            "type": "string"
+          },
+          "rewardDelayDays": {
+            "example": 90,
+            "type": "integer"
+          },
+          "rewards": {
+            "items": {
+              "properties": {
+                "bookedAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "currency": {
+                  "pattern": "^[A-Z]{3}$",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "infiFee": {
+                  "example": "6.64",
+                  "type": "string"
+                },
+                "net": {
+                  "example": "2.97",
+                  "type": "string"
+                },
+                "paymentId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "refereeName": {
+                  "type": "string"
+                },
+                "reward": {
+                  "example": "0.59",
+                  "type": "string"
+                },
+                "share": {
+                  "example": "20",
+                  "type": "string"
+                },
+                "stripeFee": {
+                  "example": "3.67",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "paymentId",
+                "refereeName",
+                "currency",
+                "infiFee",
+                "stripeFee",
+                "net",
+                "share",
+                "reward",
+                "bookedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "pattern": "^[A-Z]{3}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "canRefer",
+          "referrerPercent",
+          "months",
+          "rewardDelayDays",
+          "refereeCount",
+          "earningCount",
+          "referees",
+          "rewards",
+          "totals"
+        ],
+        "type": "object"
+      },
       "AccountReserves": {
         "description": "What the UK Ltd holds back of the Account's payouts under its reserve tier (ADR 0027). It is still the Account's money, not a fee: it is released in the first cycle after its day, or a debt takes it first.",
         "properties": {
@@ -1226,90 +1560,360 @@
         ],
         "type": "object"
       },
-      "AgentSignupAccount": {
+      "AffiliateCommission": {
         "properties": {
-          "accountName": {
+          "currency": {
+            "description": "Fixed only: the sale currency it applies to; a sale in another currency earns nothing fixed",
+            "example": "BRL",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "percent",
+              "fixed"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Up to two decimals; a percent is above 0 and up to 100",
+            "example": "30",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AffiliateCommissionLine": {
+        "properties": {
+          "affiliate": {
+            "description": "The affiliate Account's name",
+            "type": "string"
+          },
+          "affiliateId": {
+            "format": "uuid",
             "type": "string"
           },
           "amount": {
+            "description": "What is owed now",
             "type": "string"
           },
-          "apiKeySecret": {
-            "description": "Test secret returned once. Store in server secrets.",
+          "buyerEmail": {
+            "description": "Only in the store's list",
             "type": "string"
           },
-          "billingCycle": {
+          "code": {
             "type": "string"
           },
           "currency": {
             "type": "string"
           },
-          "dashboardUrl": {
-            "format": "uri",
+          "earned": {
+            "description": "What the sale booked for the affiliate",
             "type": "string"
           },
-          "intent": {
-            "enum": [
-              "one-time",
-              "crm",
-              "usage-saas",
-              "prepaid-ai-chat"
-            ],
+          "paidAt": {
+            "format": "date-time",
             "type": "string"
           },
-          "paymentLinkUrl": {
-            "format": "uri",
-            "type": "string"
-          },
-          "pricingModel": {
-            "type": "string"
-          },
-          "productId": {
-            "type": "string"
-          },
-          "publishableKey": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "tenantSlug": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenantId",
-          "tenantSlug",
-          "accountName",
-          "productId",
-          "apiKeySecret",
-          "publishableKey",
-          "dashboardUrl"
-        ],
-        "type": "object"
-      },
-      "AgentSignupChallenge": {
-        "properties": {
-          "challengeId": {
+          "paymentId": {
             "format": "uuid",
             "type": "string"
           },
-          "deliveryStatus": {
+          "product": {
+            "type": "string"
+          },
+          "releaseAfter": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "renewal": {
+            "type": "boolean"
+          },
+          "reversed": {
+            "description": "What refunds and disputes took back",
+            "type": "string"
+          },
+          "status": {
+            "description": "pending until releaseAfter (or while the sale is held); available for the next fortnightly payout cycle; in_payout in a payout not sent yet; paid; reversed whole by refunds or disputes.\n",
             "enum": [
-              "unknown",
-              "sent"
+              "pending",
+              "available",
+              "in_payout",
+              "paid",
+              "reversed"
             ],
             "type": "string"
           },
-          "expiresAt": {
-            "format": "date-time",
+          "store": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "paymentId",
+          "affiliateId",
+          "code",
+          "store",
+          "affiliate",
+          "product",
+          "renewal",
+          "currency",
+          "earned",
+          "reversed",
+          "amount",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AffiliateCommissionTotal": {
+        "properties": {
+          "available": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "inPayout": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "string"
+          },
+          "pending": {
             "type": "string"
           }
         },
         "required": [
-          "challengeId",
-          "expiresAt",
-          "deliveryStatus"
+          "currency",
+          "pending",
+          "available",
+          "inPayout",
+          "paid"
+        ],
+        "type": "object"
+      },
+      "AffiliateMembership": {
+        "properties": {
+          "appliedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/AffiliateCommission"
+          },
+          "cookieDays": {
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "links": {
+            "description": "Each of the store's checkouts with ?aff= on it; empty until active",
+            "items": {
+              "properties": {
+                "commission": {
+                  "$ref": "#/components/schemas/AffiliateCommission"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "product": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "product",
+                "url",
+                "commission"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "referrals": {
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AffiliateStatus"
+          },
+          "store": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "store",
+          "status",
+          "code",
+          "commission",
+          "cookieDays",
+          "clicks",
+          "referrals",
+          "links",
+          "appliedAt"
+        ],
+        "type": "object"
+      },
+      "AffiliateProgram": {
+        "properties": {
+          "approval": {
+            "enum": [
+              "auto",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "commission": {
+            "$ref": "#/components/schemas/AffiliateCommission"
+          },
+          "cookieDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "products": {
+            "description": "Rates of their own for some products, over the program's. A sale earns the affiliate's own rate, else its product's, else the program's. Each product at most once; only this store's products.\n",
+            "items": {
+              "properties": {
+                "commission": {
+                  "$ref": "#/components/schemas/AffiliateCommission"
+                },
+                "productId": {
+                  "$ref": "#/components/schemas/ProductId"
+                }
+              },
+              "required": [
+                "productId",
+                "commission"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "renewals": {
+            "enum": [
+              "first",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "commission",
+          "cookieDays",
+          "approval",
+          "renewals"
+        ],
+        "type": "object"
+      },
+      "AffiliateReferral": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "total": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "email",
+          "product",
+          "total",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "AffiliateStatus": {
+        "enum": [
+          "pending",
+          "active",
+          "disabled",
+          "rejected"
+        ],
+        "type": "string"
+      },
+      "AmendmentTerms": {
+        "properties": {
+          "basePrice": {
+            "description": "Recurring price; absent when usage only.",
+            "type": "string"
+          },
+          "commitmentAmount": {
+            "description": "Minimum per period; absent when none.",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "productVersionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "productVersionId",
+          "version",
+          "currency"
         ],
         "type": "object"
       },
@@ -1355,14 +1959,6 @@
             },
             "type": "array"
           },
-          "tier": {
-            "enum": [
-              "free",
-              "pro",
-              "enterprise"
-            ],
-            "type": "string"
-          },
           "value": {
             "type": "string"
           }
@@ -1372,7 +1968,6 @@
           "prefix",
           "kind",
           "lastFour",
-          "tier",
           "scopes",
           "createdAt"
         ],
@@ -1690,6 +2285,68 @@
         ],
         "type": "object"
       },
+      "BankTransferAccount": {
+        "additionalProperties": false,
+        "description": "BEINFI LTD's Wise account in one currency; only the fields that currency uses are set.",
+        "properties": {
+          "accountHolder": {
+            "type": "string"
+          },
+          "accountNumber": {
+            "type": "string"
+          },
+          "bankAddress": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "iban": {
+            "type": "string"
+          },
+          "routingNumber": {
+            "type": "string"
+          },
+          "sortCode": {
+            "type": "string"
+          },
+          "swift": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountHolder"
+        ],
+        "type": "object"
+      },
+      "BankTransferInstructions": {
+        "additionalProperties": false,
+        "description": "What the buyer's bank needs. The amount is exact, to the cent: Infi recognises the transfer by it. The reference helps staff when a transfer arrives off by a cent.\n",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/BankTransferAccount"
+          },
+          "amount": {
+            "example": "99.99",
+            "type": "string"
+          },
+          "currency": {
+            "example": "USD",
+            "type": "string"
+          },
+          "reference": {
+            "example": "ACME INV-0012",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "amount",
+          "currency",
+          "reference"
+        ],
+        "type": "object"
+      },
       "BillingSettings": {
         "description": "The tenant's collection switches.",
         "properties": {
@@ -1841,8 +2498,62 @@
         ],
         "type": "object"
       },
+      "CartRecoveryReport": {
+        "properties": {
+          "invoiceIds": {
+            "description": "The paid Orders in the window a reminder brought back.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "totals": {
+            "items": {
+              "properties": {
+                "currency": {
+                  "type": "string"
+                },
+                "orders": {
+                  "type": "integer"
+                },
+                "total": {
+                  "example": "297.00",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "orders",
+                "total"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "until",
+          "totals",
+          "invoiceIds"
+        ],
+        "type": "object"
+      },
       "Checkout": {
         "properties": {
+          "affiliateCode": {
+            "description": "The affiliate the sale is attributed to",
+            "type": "string",
+            "when one was.": null
+          },
           "amountDue": {
             "type": "string"
           },
@@ -1974,8 +2685,14 @@
           "method": {
             "enum": [
               "pix",
-              "card"
+              "card",
+              "bank_transfer",
+              "crypto"
             ],
+            "type": "string"
+          },
+          "postalCode": {
+            "description": "With `bank_transfer` or `crypto` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.\n",
             "type": "string"
           },
           "remember": {
@@ -2005,6 +2722,10 @@
       },
       "CheckoutCreateRequest": {
         "properties": {
+          "affiliateCode": {
+            "description": "Attributes the sale to an approved affiliate of your open affiliate program: the code they share as `?aff=`. A code that names none is ignored, never refused; the answer's `affiliateCode` says what was kept.",
+            "type": "string"
+          },
           "amount": {
             "description": "A decimal string; overrides the product's published price.",
             "type": "string"
@@ -2095,6 +2816,10 @@
             "description": "Over what the buyer agrees to (who is paid, how much, in what currency, for what). Echo it on an action; a changed bargain is 409 `consent_changed`.\n",
             "example": "sha256:9f2c",
             "type": "string"
+          },
+          "crypto": {
+            "$ref": "#/components/schemas/CryptoInstructions",
+            "description": "The session's open crypto payment, so a reloaded page shows where to send it again."
           },
           "humanUrl": {
             "description": "The hosted page for the same link.",
@@ -2239,6 +2964,51 @@
         ],
         "type": "object"
       },
+      "CheckoutRecovery": {
+        "properties": {
+          "buyerCountry": {
+            "type": "string"
+          },
+          "couponCode": {
+            "description": "The coupon the second reminder offered, still applicable.",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "live": {
+            "description": "False when the checkout closed (paid, expired) or no reminder went to it.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "live"
+        ],
+        "type": "object"
+      },
+      "CheckoutRecoveryToken": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "description": "The token a cart-recovery reminder's link carries after the session id (#recover=<session>.<token>).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "type": "object"
+      },
       "CheckoutRememberOffer": {
         "description": "The \"lembrar de mim\" wording, rendered by the server so the version a buyer accepts names words they actually read.\n",
         "properties": {
@@ -2266,9 +3036,17 @@
             "description": "True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer \"automatic top-up\", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.\n",
             "type": "boolean"
           },
+          "bankTransfer": {
+            "$ref": "#/components/schemas/BankTransferInstructions",
+            "description": "The invoice's open bank transfer, so a reloaded page shows where to send the money again. Absent when there is none.\n"
+          },
           "cardEnabled": {
             "description": "Compatibility projection derived from paymentOptions. Always present.",
             "type": "boolean"
+          },
+          "crypto": {
+            "$ref": "#/components/schemas/CryptoInstructions",
+            "description": "The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.\n"
           },
           "invoice": {
             "$ref": "#/components/schemas/Invoice"
@@ -2339,7 +3117,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -2347,7 +3125,9 @@
               "supplier_country_required",
               "collection_unavailable",
               "country_mismatch",
-              "invoice_not_payable"
+              "invoice_not_payable",
+              "usage_needs_billing_cycle",
+              "usage_not_sold_by_link"
             ],
             "type": "string"
           },
@@ -2651,7 +3431,8 @@
             "type": "string"
           },
           "externalId": {
-            "description": "Telegram chat id or Discord guild id.",
+            "Discord guild id or GitHub owner/repo.": null,
+            "description": "Telegram chat id",
             "type": "string"
           },
           "id": {
@@ -2664,11 +3445,17 @@
           "provider": {
             "enum": [
               "telegram",
-              "discord"
+              "discord",
+              "github"
             ],
             "type": "string"
           },
           "roleId": {
+            "description": "Discord role id",
+            "maintain).": null,
+            "or the GitHub permission (pull": null,
+            "push": null,
+            "triage": null,
             "type": "string"
           },
           "status": {
@@ -3751,6 +4538,24 @@
               "null"
             ]
           },
+          "choiceOptionIds": {
+            "description": "Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version. In preview (`multi_product_links`); 404 `link_choices_unavailable` otherwise.\n",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 2,
+            "type": "array"
+          },
+          "label": {
+            "description": "The merchant's own name for the link (\"Instagram\", \"Lançamento\"), to tell several links of one product apart. The buyer never sees it.\n",
+            "maxLength": 80,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "productVersionId": {
             "description": "Sell a specific published version instead of the product's default. This is how a promotional price reaches a buyer: the version is published but not default, so nothing resolves into it by accident and only a link that names it can sell it.\n\nOmit for the default version, which is what an ordinary link sells. Refused if the version is not a published version of this product.\n",
             "format": "uuid",
@@ -3900,7 +4705,11 @@
             ]
           },
           "currency": {
-            "example": "BRL",
+            "default": "USD",
+            "description": "Always USD (ADR 0088); another currency answers 422 price_currency_must_be_usd.",
+            "enum": [
+              "USD"
+            ],
             "type": "string"
           },
           "description": {
@@ -4011,367 +4820,182 @@
           }
         ]
       },
-      "CreatorHealthDetail": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/CreatorHealthSummary"
-          },
-          {
-            "properties": {
-              "admission": {
-                "nullable": true,
-                "type": "string"
-              },
-              "ageDays": {
-                "type": "integer"
-              },
-              "heldPayoutRows": {
-                "items": {
-                  "properties": {
-                    "amount": {
-                      "type": "string"
-                    },
-                    "createdAt": {
-                      "format": "date-time",
-                      "type": "string"
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "cycle": {
-                      "type": "string"
-                    },
-                    "holdReason": {
-                      "example": "creator_red",
-                      "type": "string"
-                    },
-                    "payoutId": {
-                      "format": "uuid",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "payoutId",
-                    "cycle",
-                    "currency",
-                    "amount",
-                    "holdReason",
-                    "createdAt"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "identityCheck": {
-                "nullable": true,
-                "type": "string"
-              },
-              "pendingProducts": {
-                "items": {
-                  "properties": {
-                    "name": {
-                      "type": "string"
-                    },
-                    "productId": {
-                      "format": "uuid",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "productId",
-                    "name"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "reserveReleases": {
-                "items": {
-                  "properties": {
-                    "amount": {
-                      "type": "string"
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "releaseOn": {
-                      "format": "date-time",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "currency",
-                    "amount",
-                    "releaseOn"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
-              }
-            },
-            "required": [
-              "ageDays",
-              "admission",
-              "identityCheck",
-              "reserveReleases",
-              "heldPayoutRows",
-              "pendingProducts"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "CreatorHealthList": {
+      "CreditNote": {
         "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/CreatorHealthSummary"
-            },
-            "type": "array"
+          "amount": {
+            "description": "What was credited",
+            "positive.": null,
+            "type": "string"
           },
-          "platform": {
-            "$ref": "#/components/schemas/PlatformRisk"
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invoiceId": {
+            "description": "The paid invoice credited.",
+            "type": "string"
+          },
+          "issuedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "onInvoiceId": {
+            "description": "The bill the credit sits on.",
+            "type": "string"
+          },
+          "onInvoiceNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "onInvoiceStatus": {
+            "description": "draft until that bill is issued.",
+            "type": "string"
           }
         },
         "required": [
-          "platform",
-          "items"
+          "id",
+          "invoiceId",
+          "description",
+          "amount",
+          "onInvoiceId",
+          "onInvoiceStatus",
+          "issuedAt"
         ],
         "type": "object"
       },
-      "CreatorHealthSummary": {
+      "CreditNoteList": {
         "properties": {
-          "debt": {
-            "description": "What the creator owes the UK Ltd per currency; negative when the UK Ltd owes it.",
+          "creditNotes": {
             "items": {
-              "properties": {
-                "amount": {
-                  "type": "string"
-                },
-                "currency": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "currency",
-                "amount"
-              ],
-              "type": "object"
+              "$ref": "#/components/schemas/CreditNote"
             },
             "type": "array"
           },
-          "heldPayouts": {
-            "type": "integer"
+          "remaining": {
+            "description": "What a credit note may still credit, as a decimal string: the total less the notes not on a voided bill and less what refunds and chargebacks already gave back. A note on a voided bill was refunded when the subscription ended.\n",
+            "type": "string"
+          }
+        },
+        "required": [
+          "creditNotes",
+          "remaining"
+        ],
+        "type": "object"
+      },
+      "CreditNoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Decimal amount in the invoice's currency",
+            "example": "5.00",
+            "type": "string",
+            "up to two places.": null
           },
-          "metrics": {
-            "properties": {
-              "disputeRate": {
-                "type": "number"
-              },
-              "disputes": {
-                "type": "integer"
-              },
-              "disputesLost": {
-                "type": "integer"
-              },
-              "disputesWon": {
-                "type": "integer"
-              },
-              "firstSaleAt": {
-                "format": "date-time",
-                "nullable": true,
-                "type": "string"
-              },
-              "fraudWarnings": {
-                "type": "integer"
-              },
-              "refundRate": {
-                "type": "number"
-              },
-              "refunds": {
-                "type": "integer"
-              },
-              "sales": {
-                "type": "integer"
-              },
-              "volume": {
-                "items": {
-                  "properties": {
-                    "amount": {
-                      "type": "string"
-                    },
-                    "currency": {
-                      "type": "string"
-                    },
-                    "sales": {
-                      "type": "integer"
-                    }
-                  },
-                  "required": [
-                    "currency",
-                    "sales",
-                    "amount"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              "winRate": {
-                "description": "Won over decided disputes, null with none decided.",
-                "nullable": true,
-                "type": "number"
-              },
-              "windowDays": {
-                "example": 90,
-                "type": "integer"
-              }
-            },
-            "required": [
-              "windowDays",
-              "sales",
-              "volume",
-              "refunds",
-              "disputes",
-              "disputesWon",
-              "disputesLost",
-              "fraudWarnings",
-              "disputeRate",
-              "refundRate",
-              "winRate",
-              "firstSaleAt"
-            ],
-            "type": "object"
-          },
-          "name": {
+          "reason": {
+            "description": "Shown on the credit line of the next bill.",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "CryptoInstructions": {
+        "additionalProperties": false,
+        "description": "What the buyer's wallet needs. The amount is exact to 6 decimals: Infi recognises the transfer by it, so a different amount is not matched. The network fee is the buyer's, on top. Valid until `expiresAt`.\n",
+        "properties": {
+          "address": {
+            "example": "0x00000000000000000000000000000000000beef1",
             "type": "string"
           },
-          "reserve": {
+          "amount": {
+            "example": "29.000417",
+            "type": "string"
+          },
+          "currency": {
+            "example": "USD",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "networks": {
             "items": {
+              "additionalProperties": false,
               "properties": {
-                "currency": {
+                "chainId": {
+                  "description": "EIP-155 chain id a connected wallet switches to.",
+                  "example": 8453,
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "label": {
+                  "example": "Base",
                   "type": "string"
                 },
-                "held": {
+                "name": {
+                  "example": "base",
                   "type": "string"
-                }
-              },
-              "required": [
-                "currency",
-                "held"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "score": {
-            "properties": {
-              "level": {
-                "enum": [
-                  "green",
-                  "yellow",
-                  "red"
-                ],
-                "type": "string"
-              },
-              "override": {
-                "nullable": true,
-                "properties": {
-                  "at": {
-                    "format": "date-time",
-                    "type": "string"
-                  },
-                  "by": {
-                    "format": "uuid",
-                    "type": "string"
-                  },
-                  "reason": {
-                    "type": "string"
-                  },
-                  "tier": {
-                    "enum": [
-                      "new",
-                      "green",
-                      "yellow",
-                      "red"
+                },
+                "tokens": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "contract": {
+                        "type": "string"
+                      },
+                      "decimals": {
+                        "description": "The contract's decimals; the exact amount is sent in these units.",
+                        "example": 6,
+                        "format": "int32",
+                        "type": "integer"
+                      },
+                      "symbol": {
+                        "example": "USDC",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "symbol",
+                      "contract",
+                      "decimals"
                     ],
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "tier",
-                  "reason",
-                  "by",
-                  "at"
-                ],
-                "type": "object"
-              },
-              "reasons": {
-                "description": "Every rule that fired, with the value and the threshold it crossed.",
-                "items": {
-                  "properties": {
-                    "code": {
-                      "example": "dispute_rate",
-                      "type": "string"
-                    },
-                    "level": {
-                      "enum": [
-                        "yellow",
-                        "red"
-                      ],
-                      "type": "string"
-                    },
-                    "threshold": {
-                      "type": "number"
-                    },
-                    "value": {
-                      "type": "number"
-                    }
+                    "type": "object"
                   },
-                  "required": [
-                    "code",
-                    "level",
-                    "value",
-                    "threshold"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
+                  "type": "array"
+                }
               },
-              "tier": {
-                "enum": [
-                  "new",
-                  "green",
-                  "yellow",
-                  "red"
-                ],
-                "type": "string"
-              }
+              "required": [
+                "name",
+                "label",
+                "chainId",
+                "tokens"
+              ],
+              "type": "object"
             },
-            "required": [
-              "level",
-              "tier",
-              "reasons",
-              "override"
-            ],
-            "type": "object"
+            "type": "array"
           },
-          "slug": {
-            "type": "string"
-          },
-          "tenantId": {
+          "paymentId": {
             "format": "uuid",
             "type": "string"
           }
         },
         "required": [
-          "tenantId",
-          "name",
-          "slug",
-          "score",
-          "metrics",
-          "debt",
-          "reserve",
-          "heldPayouts"
+          "paymentId",
+          "address",
+          "amount",
+          "currency",
+          "networks",
+          "expiresAt"
         ],
         "type": "object"
       },
@@ -4982,17 +5606,6 @@
         ],
         "type": "object"
       },
-      "DiscoverStaffAction": {
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "reason"
-        ],
-        "type": "object"
-      },
       "Error": {
         "description": "The standard error body for anything a handler raises. Flat — there is no `error` wrapper — and the correlation id is `tracer_id`, not `request_id`.\n",
         "properties": {
@@ -5028,6 +5641,42 @@
           "rate_limited"
         ],
         "type": "string"
+      },
+      "ExpiringCredit": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "meter": {
+            "type": "string"
+          },
+          "remaining": {
+            "description": "Decimal string",
+            "type": "string",
+            "what the grant still holds.": null
+          }
+        },
+        "required": [
+          "meter",
+          "remaining",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "ExpiringCreditList": {
+        "properties": {
+          "expiring": {
+            "items": {
+              "$ref": "#/components/schemas/ExpiringCredit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "expiring"
+        ],
+        "type": "object"
       },
       "FacadeLinkDraft": {
         "description": "A payment link draft. `draftHash` is also the `ETag`; it covers the product draft the link points at. `link` is null until published.\n",
@@ -5291,6 +5940,42 @@
         ],
         "type": "object"
       },
+      "FxCurrency": {
+        "enum": [
+          "USD",
+          "BRL",
+          "EUR",
+          "GBP"
+        ],
+        "type": "string"
+      },
+      "FxRate": {
+        "properties": {
+          "asOf": {
+            "description": "When the rate was read; a cached answer keeps its time for up to ten minutes.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "from": {
+            "$ref": "#/components/schemas/FxCurrency"
+          },
+          "rate": {
+            "description": "Units of `to` per 1 `from`, a decimal string with eight places.",
+            "example": "0.18740000",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/FxCurrency"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "rate",
+          "asOf"
+        ],
+        "type": "object"
+      },
       "HostedSite": {
         "properties": {
           "deploy": {
@@ -5359,6 +6044,83 @@
         "required": [
           "deployId",
           "status"
+        ],
+        "type": "object"
+      },
+      "ImportedSubscriber": {
+        "properties": {
+          "cancelOnLemonSqueezy": {
+            "type": "boolean"
+          },
+          "email": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invitations": {
+            "type": "integer"
+          },
+          "lastInvitedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "linkUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "optionName": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "productId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "renewsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "not_invited",
+              "invited",
+              "subscribed",
+              "link_used",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "externalId",
+          "email",
+          "plan",
+          "productId",
+          "productName",
+          "optionId",
+          "optionName",
+          "renewsAt",
+          "linkUrl",
+          "state",
+          "invitations",
+          "cancelOnLemonSqueezy"
         ],
         "type": "object"
       },
@@ -6111,6 +6873,331 @@
         ],
         "type": "object"
       },
+      "License": {
+        "properties": {
+          "activationLimit": {
+            "nullable": true,
+            "type": "integer"
+          },
+          "activationUsage": {
+            "description": "Live instances plus the activations imported from Lemon Squeezy",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "customerExternalId": {
+            "type": "string"
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "importedActivations": {
+            "type": "integer"
+          },
+          "instances": {
+            "items": {
+              "properties": {
+                "createdAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "deactivatedAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "key": {
+            "description": "The license key itself; shown to its merchant and its buyer only",
+            "type": "string"
+          },
+          "orderId": {
+            "example": "inv_…",
+            "type": "string"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "revokedReason": {
+            "enum": [
+              "refunded",
+              "charged_back",
+              "manual"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "purchase",
+              "import"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "inactive",
+              "active",
+              "expired",
+              "disabled"
+            ],
+            "type": "string"
+          },
+          "validity": {
+            "enum": [
+              "lifetime",
+              "days",
+              "subscription"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "status",
+          "source",
+          "productName",
+          "activationLimit",
+          "activationUsage",
+          "importedActivations",
+          "validity",
+          "createdAt",
+          "instances"
+        ],
+        "type": "object"
+      },
+      "LicenseActivateRequest": {
+        "properties": {
+          "instance_name": {
+            "maxLength": 255,
+            "type": "string"
+          },
+          "license_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "license_key",
+          "instance_name"
+        ],
+        "type": "object"
+      },
+      "LicenseAnswer": {
+        "properties": {
+          "error": {
+            "description": "Lemon Squeezy's sentence",
+            "nullable": true,
+            "or null": null,
+            "type": "string"
+          },
+          "error_code": {
+            "description": "Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available",
+            "type": "string"
+          },
+          "instance": {
+            "nullable": true,
+            "properties": {
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "created_at"
+            ],
+            "type": "object"
+          },
+          "license_key": {
+            "properties": {
+              "activation_limit": {
+                "nullable": true,
+                "type": "integer"
+              },
+              "activation_usage": {
+                "type": "integer"
+              },
+              "created_at": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "expires_at": {
+                "format": "date-time",
+                "nullable": true,
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "inactive",
+                  "active",
+                  "expired",
+                  "disabled"
+                ],
+                "type": "string"
+              },
+              "test_mode": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "status",
+              "key",
+              "activation_limit",
+              "activation_usage",
+              "created_at",
+              "expires_at",
+              "test_mode"
+            ],
+            "type": "object"
+          },
+          "meta": {
+            "properties": {
+              "customer_email": {
+                "description": "Only for an sk_",
+                "type": "string"
+              },
+              "customer_id": {
+                "type": "string"
+              },
+              "customer_name": {
+                "description": "Only for an sk_",
+                "type": "string"
+              },
+              "order_id": {
+                "type": "string"
+              },
+              "product_id": {
+                "type": "string"
+              },
+              "product_name": {
+                "type": "string"
+              },
+              "store_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "store_id",
+              "product_name"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "LicenseDeactivateRequest": {
+        "properties": {
+          "instance_id": {
+            "type": "string"
+          },
+          "license_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "license_key",
+          "instance_id"
+        ],
+        "type": "object"
+      },
+      "LicensePolicy": {
+        "properties": {
+          "activationLimit": {
+            "description": "Instances one key may hold; null for unlimited",
+            "maximum": 10000,
+            "minimum": 1,
+            "nullable": true,
+            "type": "integer"
+          },
+          "validity": {
+            "enum": [
+              "lifetime",
+              "days",
+              "subscription"
+            ],
+            "type": "string"
+          },
+          "validityDays": {
+            "description": "Required for `days`",
+            "maximum": 36500,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "validity"
+        ],
+        "type": "object"
+      },
+      "LicenseValidateRequest": {
+        "properties": {
+          "instance_id": {
+            "type": "string"
+          },
+          "license_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "license_key"
+        ],
+        "type": "object"
+      },
       "LinkAppearance": {
         "description": "A checkout link's own look: `accentColor` is its button. On a write, an absent field is left alone and \"\" clears it (inherit again).\n",
         "properties": {
@@ -6165,6 +7252,10 @@
           "cardEnabled": {
             "type": "boolean"
           },
+          "crypto": {
+            "$ref": "#/components/schemas/CryptoInstructions",
+            "description": "The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount."
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -6177,6 +7268,9 @@
               "$ref": "#/components/schemas/PublicPaymentOption"
             },
             "type": "array"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/PersonalLinkView"
           },
           "product": {
             "$ref": "#/components/schemas/PaymentLinkProduct"
@@ -6201,7 +7295,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -6209,7 +7303,9 @@
               "supplier_country_required",
               "collection_unavailable",
               "country_mismatch",
-              "invoice_not_payable"
+              "invoice_not_payable",
+              "usage_needs_billing_cycle",
+              "usage_not_sold_by_link"
             ],
             "type": "string"
           },
@@ -6372,6 +7468,40 @@
               "string",
               "null"
             ]
+          },
+          "dimensionKey": {
+            "description": "Set when the meter's price is split by an event property.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dimensions": {
+            "description": "The split, as the bill will show it. `listed` false is the remainder rated at the price's own rate (value \"\" ). `totalAmount` is their sum.\n",
+            "items": {
+              "properties": {
+                "listed": {
+                  "type": "boolean"
+                },
+                "totalAmount": {
+                  "type": "string"
+                },
+                "totalValue": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "listed",
+                "totalValue",
+                "totalAmount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "eventCount": {
             "type": "integer"
@@ -6570,6 +7700,14 @@
               "null"
             ]
           },
+          "referredAt": {
+            "description": "When the Account gave another's referral code (ADR 0083); null when none.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/MorAdmissionStatus"
           },
@@ -6642,6 +7780,48 @@
             ],
             "type": "object"
           },
+          "marginOffer": {
+            "description": "A lower price for a while: `marginPercent` replaces the agreement's percentage on Orders frozen between `startsAt` and `endsAt`; the fixed amount stays the agreement's. A referred Account gets 6% for 12 months from its approval (`reason` referral, ADR 0083); the launch offer of ADR 0080 (`launch_2027`) is history. Null when the Account has none; `active` is false once it ended or was revoked.\n",
+            "oneOf": [
+              {
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "endsAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  "marginPercent": {
+                    "example": "6.0000",
+                    "type": "string"
+                  },
+                  "reason": {
+                    "enum": [
+                      "referral",
+                      "launch_2027"
+                    ],
+                    "type": "string"
+                  },
+                  "startsAt": {
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason",
+                  "marginPercent",
+                  "startsAt",
+                  "endsAt",
+                  "active"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "policy": {
             "$ref": "#/components/schemas/MorPolicy"
           },
@@ -6674,7 +7854,8 @@
           "policy",
           "eligibility",
           "registration",
-          "kyc"
+          "kyc",
+          "marginOffer"
         ],
         "type": "object"
       },
@@ -6698,6 +7879,17 @@
               "null"
             ]
           },
+          "methodRates": {
+            "description": "The rate per payment method (ADR 0084): a method listed pays its own percentage plus fixed amount; one not listed pays `marginPercent` plus `marginFixed`.\n",
+            "items": {
+              "$ref": "#/components/schemas/MorMethodRate"
+            },
+            "type": "array"
+          },
+          "processorFeePassThrough": {
+            "description": "Stripe's real fee on each sale is the seller's, beside Infi's margin (ADR 0087): taken off what the sale owes once Stripe reports it, as is the payout provider's sending fee.\n",
+            "type": "boolean"
+          },
           "termsDigest": {
             "type": "string"
           },
@@ -6717,8 +7909,10 @@
           "version",
           "marginPercent",
           "marginFixed",
+          "methodRates",
           "termsDigest",
-          "termsText"
+          "termsText",
+          "processorFeePassThrough"
         ],
         "type": "object"
       },
@@ -6740,42 +7934,6 @@
           "country",
           "taxId"
         ],
-        "type": "object"
-      },
-      "MorDecision": {
-        "properties": {
-          "decisionReason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "status": {
-            "enum": [
-              "approved",
-              "rejected"
-            ],
-            "type": "string"
-          },
-          "tenantId": {
-            "format": "uuid",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenantId",
-          "status",
-          "decisionReason"
-        ],
-        "type": "object"
-      },
-      "MorDecisionInput": {
-        "properties": {
-          "reason": {
-            "description": "Required to reject; optional note on approve.",
-            "type": "string"
-          }
-        },
         "type": "object"
       },
       "MorEligibility": {
@@ -6886,6 +8044,136 @@
         ],
         "type": "object"
       },
+      "MorFeeCondition": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "marginFixed": {
+            "description": "Null keeps the method's fixed amount.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "marginPercent": {
+            "example": "4.0000",
+            "type": "string"
+          },
+          "paymentMethod": {
+            "description": "Null covers every method.",
+            "enum": [
+              "card",
+              "bank_transfer",
+              "crypto",
+              "pix",
+              "boleto",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "referral",
+              "negotiated",
+              "launch_2027"
+            ],
+            "type": "string"
+          },
+          "revokedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "reason",
+          "paymentMethod",
+          "marginPercent",
+          "marginFixed",
+          "startsAt",
+          "endsAt",
+          "active",
+          "revokedAt"
+        ],
+        "type": "object"
+      },
+      "MorFees": {
+        "properties": {
+          "agreement": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MorAgreement"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/MorFeeCondition"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "agreement",
+          "conditions"
+        ],
+        "type": "object"
+      },
+      "MorMethodRate": {
+        "properties": {
+          "currency": {
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "marginFixed": {
+            "example": "0.00",
+            "type": "string"
+          },
+          "marginPercent": {
+            "example": "1.0000",
+            "type": "string"
+          },
+          "paymentMethod": {
+            "enum": [
+              "card",
+              "bank_transfer",
+              "crypto",
+              "pix",
+              "boleto"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentMethod",
+          "currency",
+          "marginPercent",
+          "marginFixed"
+        ],
+        "type": "object"
+      },
       "MorPolicy": {
         "description": "The product policy in force (ADR 0026) and the version this Account accepted.",
         "properties": {
@@ -6921,10 +8209,11 @@
       },
       "MorRegistration": {
         "additionalProperties": false,
-        "description": "The Account's registration (ADR 0063): who sells, the same in every country. `document` is the CPF (individual) or CNPJ (company) with its check digits in Brazil (`country` BR), and the tax id (3 to 40 characters) elsewhere. The bank account the Account is paid in is not part of it: it is the Wise beneficiary's, added later.\n",
+        "description": "The Account's registration (ADR 0063): who sells and where, the same in every country. `document` is the CPF (individual) or CNPJ (company) with its check digits in Brazil (`country` BR), and the tax id (3 to 40 characters) elsewhere. `storeName`, `website` and `description` are required when saving (422 naming each); a registration saved before they were asked has none and carries `email` and `address` instead. The bank account the Account is paid in is not part of it: it is the Wise beneficiary's, added later.\n",
         "properties": {
           "address": {
             "additionalProperties": false,
+            "description": "Address of a registration saved before 2026-11-18; no longer asked. When sent, it needs line1 and city.",
             "properties": {
               "city": {
                 "type": "string"
@@ -6953,13 +8242,18 @@
             "pattern": "^[A-Za-z]{2}$",
             "type": "string"
           },
+          "description": {
+            "description": "What the business does and sells.",
+            "maxLength": 1000,
+            "type": "string"
+          },
           "document": {
             "maxLength": 40,
             "minLength": 3,
             "type": "string"
           },
           "email": {
-            "description": "Contact e-mail. Required when saving (422 `email`); absent on a registration saved before it was asked.",
+            "description": "Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
             "type": "string"
           },
           "entityType": {
@@ -6972,25 +8266,60 @@
           "legalName": {
             "maxLength": 200,
             "type": "string"
+          },
+          "storeName": {
+            "description": "The store's or product's name.",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "website": {
+            "description": "Where it sells: a site, a social profile or an Infi page. One typed without a scheme gets https.",
+            "maxLength": 500,
+            "type": "string"
           }
         },
         "required": [
           "country",
           "entityType",
           "legalName",
-          "document",
-          "address"
+          "document"
         ],
         "type": "object"
       },
       "MorSaleSplit": {
         "properties": {
+          "commission": {
+            "description": "What the sale's affiliate earned, out of what the Account is owed; 0.00 without one.",
+            "type": "string"
+          },
+          "conditionEndsAt": {
+            "description": "When that condition ends.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "consideration": {
-            "description": "What the Account is owed for the sale.",
+            "after the affiliate's commission.": null,
+            "description": "What the Account is owed for the sale",
             "type": "string"
           },
           "currency": {
             "type": "string"
+          },
+          "feeCondition": {
+            "description": "The seller condition that lowered the fee; null when the payment method's rate set it.",
+            "enum": [
+              "referral",
+              "negotiated",
+              "launch_2027",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "held": {
             "type": "boolean"
@@ -6998,6 +8327,24 @@
           "margin": {
             "description": "Infi's margin.",
             "type": "string"
+          },
+          "marginPercent": {
+            "description": "The percentage the sale was booked at (ADR 0084).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "processorFee": {
+            "description": "Stripe's fee on the sale in its currency, taken off `consideration` when passed through; null until Stripe reports it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "processorFeePassThrough": {
+            "description": "The seller bears Stripe's real fee on this sale (ADR 0087).",
+            "type": "boolean"
           },
           "sale": {
             "description": "Charged total without tax.",
@@ -7008,8 +8355,11 @@
           "currency",
           "sale",
           "margin",
+          "commission",
           "consideration",
-          "held"
+          "held",
+          "processorFeePassThrough",
+          "processorFee"
         ],
         "type": "object"
       },
@@ -7151,6 +8501,9 @@
       "OptionUsagePrice": {
         "description": "The price of one of the product's meters on an option.",
         "properties": {
+          "dimensions": {
+            "$ref": "#/components/schemas/PriceDimensions"
+          },
           "meterId": {
             "format": "uuid",
             "type": "string"
@@ -7328,7 +8681,7 @@
             ]
           },
           "failureCode": {
-            "description": "Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.\n",
+            "description": "Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: a bank transfer nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.\n",
             "enum": [
               "insufficient_funds",
               "do_not_honor",
@@ -7343,6 +8696,7 @@
               "provider_error",
               "provider_timeout",
               "superseded",
+              "expired",
               null
             ],
             "type": [
@@ -7363,7 +8717,9 @@
           "method": {
             "enum": [
               "pix",
-              "card"
+              "card",
+              "bank_transfer",
+              "crypto"
             ],
             "type": "string"
           },
@@ -7521,6 +8877,21 @@
               "null"
             ]
           },
+          "choiceOptionIds": {
+            "description": "The options the buyer picks from, the link's own (`optionId`) first. Absent on a link that sells one option.\n",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "choices": {
+            "description": "Those options as the dashboard lists them, in order; an archived one is left out.\n",
+            "items": {
+              "$ref": "#/components/schemas/PaymentLinkChoice"
+            },
+            "type": "array"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -7528,6 +8899,13 @@
           "id": {
             "format": "uuid",
             "type": "string"
+          },
+          "label": {
+            "description": "The merchant's own name for the link. Internal: the buyer never sees it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "optionId": {
             "description": "The price option the link sells (ADR 0062). Without a productVersionId, the link sells the option's current version at pay time, and stops selling when the option is archived.\n",
@@ -7547,6 +8925,9 @@
               "string",
               "null"
             ]
+          },
+          "recovery": {
+            "$ref": "#/components/schemas/PaymentLinkRecovery"
           },
           "revokedAt": {
             "format": "date-time",
@@ -7581,6 +8962,58 @@
         ],
         "type": "object"
       },
+      "PaymentLinkChoice": {
+        "properties": {
+          "billingCycle": {
+            "enum": [
+              "weekly",
+              "monthly",
+              "annual"
+            ],
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "description": "The product's first image.",
+            "format": "uri",
+            "type": "string"
+          },
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "optionName": {
+            "type": "string"
+          },
+          "price": {
+            "a decimal string.": null,
+            "description": "The option's current base price",
+            "type": "string"
+          },
+          "pricingModel": {
+            "enum": [
+              "subscription",
+              "one_time",
+              "usage",
+              "prepaid"
+            ],
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "optionId",
+          "productName",
+          "optionName",
+          "currency",
+          "pricingModel"
+        ],
+        "type": "object"
+      },
       "PaymentLinkProduct": {
         "properties": {
           "billingCycle": {
@@ -7590,6 +9023,10 @@
               "monthly",
               "annual"
             ],
+            "type": "string"
+          },
+          "commitmentAmount": {
+            "description": "The least each period bills, as a decimal string (#432): usage priced below it is topped up to it on the period's invoice. Absent when the option has no minimum.\n",
             "type": "string"
           },
           "currency": {
@@ -7650,6 +9087,13 @@
               "item"
             ],
             "type": "string"
+          },
+          "usagePrices": {
+            "description": "What each unit of usage costs. On a `usage` option nothing is charged at checkout: the card is saved through the UK Ltd and the period's usage is charged at the end of each `billingCycle`.\n",
+            "items": {
+              "$ref": "#/components/schemas/PaymentLinkUsagePrice"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -7657,6 +9101,79 @@
           "type",
           "pricingModel",
           "currency"
+        ],
+        "type": "object"
+      },
+      "PaymentLinkRecovery": {
+        "description": "Cart recovery (preview cart_recovery; docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.\n",
+        "properties": {
+          "couponId": {
+            "description": "The coupon the second reminder offers.",
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "PaymentLinkUsagePrice": {
+        "properties": {
+          "model": {
+            "enum": [
+              "per_unit",
+              "package",
+              "tiered",
+              "volume"
+            ],
+            "type": "string"
+          },
+          "packageSize": {
+            "description": "Units in each package (`package` only); every started package is charged `unitAmount`.",
+            "type": "string"
+          },
+          "tiers": {
+            "description": "The bands of a `tiered` or `volume` price, in order. `tiered` charges each unit at the rate of the band it falls in; `volume` charges every unit at the rate of the band the period's total lands in.\n",
+            "items": {
+              "$ref": "#/components/schemas/PaymentLinkUsageTier"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "description": "The meter's display name.",
+            "type": "string"
+          },
+          "unitAmount": {
+            "description": "Price per unit (per package for `package`). Absent for tiered and volume prices.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "model"
+        ],
+        "type": "object"
+      },
+      "PaymentLinkUsageTier": {
+        "properties": {
+          "flatAmount": {
+            "description": "A fee charged once when usage reaches this band.",
+            "type": "string"
+          },
+          "unitAmount": {
+            "description": "Price per unit in this band.",
+            "type": "string"
+          },
+          "upTo": {
+            "description": "The band's last unit. Absent on the last, unbounded band.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unitAmount"
         ],
         "type": "object"
       },
@@ -7684,6 +9201,13 @@
           "cardEnabled": {
             "type": "boolean"
           },
+          "choices": {
+            "description": "What a link with choices offers, in its order: the buyer buys one. Absent on a link that sells one option. An archived option is left out.\n",
+            "items": {
+              "$ref": "#/components/schemas/PaymentLinkChoice"
+            },
+            "type": "array"
+          },
           "legalSeller": {
             "$ref": "#/components/schemas/LegalSellerView"
           },
@@ -7710,11 +9234,19 @@
             ],
             "type": "object"
           },
+          "optionId": {
+            "description": "On a link with choices, the option `product` and the totals are priced as; send it back as the session's `optionId`.\n",
+            "format": "uuid",
+            "type": "string"
+          },
           "paymentOptions": {
             "items": {
               "$ref": "#/components/schemas/PublicPaymentOption"
             },
             "type": "array"
+          },
+          "personal": {
+            "$ref": "#/components/schemas/PersonalLinkView"
           },
           "product": {
             "$ref": "#/components/schemas/PaymentLinkProduct"
@@ -7736,7 +9268,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -7744,7 +9276,9 @@
               "supplier_country_required",
               "collection_unavailable",
               "country_mismatch",
-              "invoice_not_payable"
+              "invoice_not_payable",
+              "usage_needs_billing_cycle",
+              "usage_not_sold_by_link"
             ],
             "type": "string"
           },
@@ -8162,7 +9696,11 @@
           "network": {
             "enum": [
               "tron",
-              "base"
+              "base",
+              "solana",
+              "ethereum",
+              "polygon",
+              "arbitrum"
             ],
             "nullable": true,
             "type": "string"
@@ -8210,6 +9748,33 @@
           "createdAt",
           "defaultFor",
           "receives"
+        ],
+        "type": "object"
+      },
+      "PersonalLinkView": {
+        "description": "An imported subscriber's personal link (backend ADR 0079): the one e-mail that may use it, the day of the first charge (nothing is charged before) and whether it can still be used.\n",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstChargeAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "used",
+              "subscribed",
+              "expired"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "firstChargeAt",
+          "status"
         ],
         "type": "object"
       },
@@ -8333,40 +9898,6 @@
           "free",
           "scale",
           "action"
-        ],
-        "type": "object"
-      },
-      "PlatformRisk": {
-        "properties": {
-          "alert": {
-            "type": "boolean"
-          },
-          "disputes": {
-            "type": "integer"
-          },
-          "rate": {
-            "example": 0.0123,
-            "type": "number"
-          },
-          "sales": {
-            "type": "integer"
-          },
-          "threshold": {
-            "example": 0.0065,
-            "type": "number"
-          },
-          "windowDays": {
-            "example": 30,
-            "type": "integer"
-          }
-        },
-        "required": [
-          "windowDays",
-          "sales",
-          "disputes",
-          "rate",
-          "threshold",
-          "alert"
         ],
         "type": "object"
       },
@@ -8992,6 +10523,9 @@
           "currency": {
             "type": "string"
           },
+          "dimensions": {
+            "$ref": "#/components/schemas/PriceDimensions"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -9040,12 +10574,77 @@
         ],
         "type": "object"
       },
+      "PriceDimensions": {
+        "description": "Rates each value of one event metadata property on its own, e.g. tokens priced per AI model (preview `usage_dimensions`). Each listed value is rated alone, with its own tiers, and bills its own invoice line (\"Tokens · gpt-4o\"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line (\"Tokens · other\"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is \"1\", never \"1.0\").\n",
+        "properties": {
+          "key": {
+            "description": "The top-level `metadata` property of the usage events, e.g. `model`. Nested paths (`user.plan`) are not read, so `.` is refused.\n",
+            "example": "model",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "properties": {
+                "model": {
+                  "enum": [
+                    "per_unit",
+                    "tiered",
+                    "volume",
+                    "package"
+                  ],
+                  "type": "string"
+                },
+                "tiers": {
+                  "items": {
+                    "$ref": "#/components/schemas/PriceTier"
+                  },
+                  "type": "array"
+                },
+                "unitAmount": {
+                  "description": "Decimal string; required for per_unit.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "example": "gpt-4o",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "value",
+                "model"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "values"
+        ],
+        "type": "object"
+      },
       "PriceInput": {
         "properties": {
           "currency": {
             "description": "Optional — defaults to the product's currency.",
             "example": "BRL",
             "type": "string"
+          },
+          "dimensions": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PriceDimensions"
+              }
+            ],
+            "description": "Splits the price by an event property. 403 `usage_dimensions_unavailable` until the Account has the `usage_dimensions` preview; 422 on `dimensions` when the split cannot be rated.\n"
           },
           "meterId": {
             "description": "The meter this price rates. Required and non-null — a price IS a meter rate. A flat recurring amount is not a price: it lives on the version's `basePrice` (ADR 0017 removed meterless prices). Must name a meter on the same product.\n",
@@ -9152,6 +10751,13 @@
               "null"
             ]
           },
+          "commitmentAmount": {
+            "description": "The least a usage or subscription option bills per period (#432), behind the `minimum_commitment` preview (403 `minimum_commitment_unavailable` without it). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and \"\" or \"0\" removes it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "currency": {
             "description": "ISO 4217 code. A physical product sells only in BRL.",
             "type": "string"
@@ -9207,6 +10813,101 @@
         },
         "required": [
           "options"
+        ],
+        "type": "object"
+      },
+      "PriceSimulation": {
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "current": {
+            "description": "What the periods rate at the version each subscription is on today (not the invoiced totals).",
+            "type": "string"
+          },
+          "customers": {
+            "items": {
+              "properties": {
+                "current": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "type": "string"
+                },
+                "difference": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "periods": {
+                  "type": "integer"
+                },
+                "proposed": {
+                  "type": "string"
+                },
+                "subscriptionId": {
+                  "$ref": "#/components/schemas/SubscriptionId"
+                }
+              },
+              "required": [
+                "subscriptionId",
+                "customerId",
+                "periods",
+                "current",
+                "proposed",
+                "difference"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "difference": {
+            "description": "proposed − current.",
+            "type": "string"
+          },
+          "periods": {
+            "type": "integer"
+          },
+          "productVersionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "proposed": {
+            "description": "What they would have rated at the proposal.",
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "skipped": {
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "Only the newest 2000 periods were rated.",
+            "type": "boolean"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "productVersionId",
+          "currency",
+          "since",
+          "until",
+          "current",
+          "proposed",
+          "difference",
+          "periods",
+          "customers",
+          "skipped",
+          "truncated"
         ],
         "type": "object"
       },
@@ -9813,230 +11514,6 @@
         ],
         "type": "object"
       },
-      "ProductReviewDecision": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "decidedBy": {
-            "type": "string"
-          },
-          "decision": {
-            "enum": [
-              "approved",
-              "rejected",
-              "changes_requested"
-            ],
-            "type": "string"
-          },
-          "productId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "productId",
-          "decision",
-          "reason",
-          "decidedBy",
-          "at"
-        ],
-        "type": "object"
-      },
-      "ProductReviewDecisionInput": {
-        "properties": {
-          "decision": {
-            "enum": [
-              "approved",
-              "rejected",
-              "changes_requested"
-            ],
-            "type": "string"
-          },
-          "digest": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "decision",
-          "digest"
-        ],
-        "type": "object"
-      },
-      "ProductReviewQueue": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/ProductReviewQueueItem"
-            },
-            "type": "array"
-          },
-          "required": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "required",
-          "items"
-        ],
-        "type": "object"
-      },
-      "ProductReviewQueueItem": {
-        "properties": {
-          "admissionStatus": {
-            "type": "string"
-          },
-          "category": {
-            "description": "Tax category in force; empty when none was set.",
-            "type": "string"
-          },
-          "currency": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "digest": {
-            "type": "string"
-          },
-          "history": {
-            "properties": {
-              "approvedProducts": {
-                "type": "integer"
-              },
-              "disputes": {
-                "type": "integer"
-              },
-              "refunds": {
-                "type": "integer"
-              },
-              "rejections": {
-                "type": "integer"
-              },
-              "sales": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "sales",
-              "refunds",
-              "disputes",
-              "approvedProducts",
-              "rejections"
-            ],
-            "type": "object"
-          },
-          "name": {
-            "type": "string"
-          },
-          "pageUrl": {
-            "type": "string"
-          },
-          "previous": {
-            "oneOf": [
-              {
-                "properties": {
-                  "at": {
-                    "format": "date-time",
-                    "type": "string"
-                  },
-                  "category": {
-                    "type": "string"
-                  },
-                  "decision": {
-                    "enum": [
-                      "approved",
-                      "rejected",
-                      "changes_requested"
-                    ],
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "decision",
-                  "reason",
-                  "name",
-                  "description",
-                  "category",
-                  "at"
-                ],
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "price": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "productId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "tenantId": {
-            "format": "uuid",
-            "type": "string"
-          },
-          "tenantName": {
-            "type": "string"
-          },
-          "tenantSlug": {
-            "type": "string"
-          },
-          "underTrust": {
-            "type": "boolean"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "tenantId",
-          "tenantName",
-          "tenantSlug",
-          "admissionStatus",
-          "productId",
-          "name",
-          "description",
-          "category",
-          "digest",
-          "price",
-          "currency",
-          "pageUrl",
-          "underTrust",
-          "previous",
-          "history",
-          "updatedAt"
-        ],
-        "type": "object"
-      },
       "ProductReviewStandings": {
         "properties": {
           "products": {
@@ -10145,11 +11622,65 @@
         ],
         "type": "object"
       },
+      "PublicBankTransferPaymentOption": {
+        "additionalProperties": false,
+        "description": "A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), behind the `cycle` preview, on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.\n",
+        "properties": {
+          "flow": {
+            "const": "bank_transfer",
+            "type": "string"
+          },
+          "method": {
+            "const": "bank_transfer",
+            "type": "string"
+          },
+          "provider": {
+            "const": "infi_wise_uk",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "provider",
+          "flow"
+        ],
+        "type": "object"
+      },
+      "PublicCryptoPaymentOption": {
+        "additionalProperties": false,
+        "description": "USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), behind the `crypto_payments` preview, on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.\n",
+        "properties": {
+          "flow": {
+            "const": "crypto_transfer",
+            "type": "string"
+          },
+          "method": {
+            "const": "crypto",
+            "type": "string"
+          },
+          "provider": {
+            "const": "infi_crypto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "provider",
+          "flow"
+        ],
+        "type": "object"
+      },
       "PublicPaymentOption": {
         "description": "Methods offered for this purchase: the UK Ltd's Stripe Elements (ADR 0072). Empty when acceptsPayments is false. Charge creation validates again.\n",
         "oneOf": [
           {
             "$ref": "#/components/schemas/PublicStripeElementsPaymentOption"
+          },
+          {
+            "$ref": "#/components/schemas/PublicBankTransferPaymentOption"
+          },
+          {
+            "$ref": "#/components/schemas/PublicCryptoPaymentOption"
           }
         ]
       },
@@ -10419,6 +11950,136 @@
         ],
         "type": "object"
       },
+      "PublicSubscription": {
+        "properties": {
+          "amount": {
+            "a decimal string.": null,
+            "description": "The option's recurring price",
+            "type": "string"
+          },
+          "billingCycle": {
+            "enum": [
+              "weekly",
+              "monthly",
+              "annual"
+            ],
+            "type": "string"
+          },
+          "cancelAtPeriodEnd": {
+            "type": "boolean"
+          },
+          "cancelReason": {
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string"
+              },
+              "source": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "cancelRequestedBy": {
+            "description": "Whose cancellation at the period end this is; present while cancelAtPeriodEnd. Only the merchant's can be withdrawn.",
+            "enum": [
+              "buyer",
+              "merchant"
+            ],
+            "type": "string"
+          },
+          "canceledAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "currentPeriodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentPeriodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "customerId": {
+            "description": "`cus_` id of the payer.",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "externalId": {
+            "description": "Your own id for the payer.",
+            "type": "string"
+          },
+          "id": {
+            "description": "`sub_` id.",
+            "type": "string"
+          },
+          "nextBillingDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "optionId": {
+            "description": "The price option billed.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "productId": {
+            "description": "`prod_` id.",
+            "type": "string"
+          },
+          "scheduledChange": {
+            "description": "A move to another price option waiting for the billing boundary.",
+            "properties": {
+              "effectiveAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "optionId": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "incomplete",
+              "trialing",
+              "active",
+              "past_due",
+              "paused",
+              "canceled"
+            ],
+            "type": "string"
+          },
+          "trialEndsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "customerId",
+          "externalId",
+          "productId",
+          "currency",
+          "billingCycle",
+          "cancelAtPeriodEnd",
+          "startedAt"
+        ],
+        "type": "object"
+      },
       "PublishProductOfferRequest": {
         "properties": {
           "expectedRevision": {
@@ -10621,11 +12282,16 @@
               "$ref": "#/components/schemas/ReceivingCurrencyBalance"
             },
             "type": "array"
+          },
+          "requestPayouts": {
+            "description": "No Wise account is registered, so there is no fortnightly cycle and the Account asks for each payout (POST /account/payouts/request).",
+            "type": "boolean"
           }
         },
         "required": [
           "balances",
-          "asOf"
+          "asOf",
+          "requestPayouts"
         ],
         "type": "object"
       },
@@ -10657,6 +12323,10 @@
           },
           "receivable": {
             "description": "Positive debt, negative credit. Kept separate from a future cash forecast.",
+            "type": "string"
+          },
+          "releasable": {
+            "description": "Only while requestPayouts: what a request would pay now, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).",
             "type": "string"
           },
           "reserve": {
@@ -10734,6 +12404,41 @@
         "example": "re_7Gm2kP5xD9cF0jL3hN6qSb",
         "pattern": "^re_[0-9A-Za-z]{22}$",
         "type": "string"
+      },
+      "RequestedPayout": {
+        "properties": {
+          "amount": {
+            "description": "What the payout pays: what was releasable less the debt it took.",
+            "example": "9.10",
+            "type": "string"
+          },
+          "currency": {
+            "example": "EUR",
+            "type": "string"
+          },
+          "holdReason": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending_approval",
+              "held",
+              "offset"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "currency",
+          "amount"
+        ],
+        "type": "object"
       },
       "SaveLinkDraftRequest": {
         "description": "Body of `links_save_draft`. `product` names exactly one of `draftKey` and `productId`; `productVersionId` only goes with `productId`.\n",
@@ -11286,12 +12991,31 @@
             "description": "The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
             "type": "string"
           },
+          "heardFrom": {
+            "description": "How the person heard of Infi. Optional; cut to 60 characters.",
+            "type": "string"
+          },
+          "sells": {
+            "description": "What the business sells (the registration's kinds, e.g. `courses_training`), kept on the admission so the registration starts with it. Unknown kinds are dropped; never refuses the signup.\n",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "signupNote": {
+            "description": "What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.",
+            "type": "string"
+          },
           "signupSource": {
             "description": "Partner or channel attribution (e.g. lovable, cli, web)",
             "type": "string"
           },
           "slug": {
             "description": "URL-safe tenant slug; derived from accountName when omitted",
+            "type": "string"
+          },
+          "website": {
+            "description": "The business's site or profile. Optional; cut to 300 characters.",
             "type": "string"
           }
         },
@@ -11701,6 +13425,7 @@
             "type": "array"
           },
           "type": {
+            "description": "image holds a key from POST /catalog/images/presign; video a YouTube or Vimeo link; datetime an RFC 3339 instant; embed a Calendly, Cal.com, Tally or Typeform link.",
             "enum": [
               "text",
               "textarea",
@@ -11708,7 +13433,11 @@
               "color",
               "toggle",
               "choice",
-              "list"
+              "list",
+              "image",
+              "video",
+              "datetime",
+              "embed"
             ],
             "type": "string"
           }
@@ -11830,6 +13559,323 @@
         ],
         "type": "object"
       },
+      "StoreAffiliate": {
+        "properties": {
+          "appliedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "clicks": {
+            "type": "integer"
+          },
+          "code": {
+            "description": "The ?aff= value",
+            "type": "string"
+          },
+          "commission": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AffiliateCommission"
+              }
+            ],
+            "description": "The affiliate's own rate; null follows the program's",
+            "nullable": true
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "effectiveCommission": {
+            "$ref": "#/components/schemas/AffiliateCommission"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "referrals": {
+            "type": "integer"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AffiliateStatus"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "code",
+          "name",
+          "slug",
+          "commission",
+          "effectiveCommission",
+          "clicks",
+          "referrals",
+          "appliedAt"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportCommit": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SubscriberImportFile"
+          },
+          {
+            "properties": {
+              "mappings": {
+                "items": {
+                  "properties": {
+                    "optionId": {
+                      "format": "uuid",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "planKey": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "planKey"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "mappings"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "SubscriberImportFile": {
+        "properties": {
+          "csv": {
+            "as text.": null,
+            "description": "The Lemon Squeezy subscriptions export",
+            "type": "string"
+          },
+          "filename": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "csv"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportOption": {
+        "properties": {
+          "billingCycle": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "optionName": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string"
+          },
+          "productId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "optionId",
+          "optionName",
+          "productId",
+          "productName",
+          "billingCycle",
+          "currency"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportPlan": {
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "subscribers": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "subscribers"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportPreview": {
+        "properties": {
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriberImportOption"
+            },
+            "type": "array"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriberImportPlan"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriberImportRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows",
+          "plans",
+          "options"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportResult": {
+        "properties": {
+          "created": {
+            "type": "integer"
+          },
+          "importId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriberImportRow"
+            },
+            "type": "array"
+          },
+          "unchanged": {
+            "type": "integer"
+          },
+          "updated": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "importId",
+          "created",
+          "updated",
+          "unchanged",
+          "rows"
+        ],
+        "type": "object"
+      },
+      "SubscriberImportRow": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "import",
+              "skip",
+              "invalid"
+            ],
+            "type": "string"
+          },
+          "plan": {
+            "type": "string"
+          },
+          "planKey": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "renewsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "externalId",
+          "email",
+          "planKey",
+          "plan",
+          "status",
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "SubscriberInviteResult": {
+        "properties": {
+          "invited": {
+            "type": "integer"
+          },
+          "skipped": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "subscribed",
+                    "link_used",
+                    "expired",
+                    "recently_invited",
+                    "invitation_limit"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "invited",
+          "skipped"
+        ],
+        "type": "object"
+      },
       "Subscription": {
         "properties": {
           "anchor": {
@@ -11940,6 +13986,85 @@
           "billingMode",
           "anchor",
           "startedAt"
+        ],
+        "type": "object"
+      },
+      "SubscriptionAmendment": {
+        "properties": {
+          "amendable": {
+            "description": "A new amendment would be taken: no plan, active or trialing, not ending at period end. A scheduled one can be canceled either way.\n",
+            "type": "boolean"
+          },
+          "current": {
+            "$ref": "#/components/schemas/AmendmentTerms"
+          },
+          "scheduled": {
+            "properties": {
+              "effectiveAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "priceIncrease": {
+                "description": "The buyer was e-mailed and the change waits at least 14 days.",
+                "type": "boolean"
+              },
+              "to": {
+                "$ref": "#/components/schemas/AmendmentTerms"
+              }
+            },
+            "required": [
+              "to",
+              "effectiveAt",
+              "priceIncrease"
+            ],
+            "type": "object"
+          },
+          "subscriptionId": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          }
+        },
+        "required": [
+          "subscriptionId",
+          "amendable",
+          "current"
+        ],
+        "type": "object"
+      },
+      "SubscriptionCancelRequest": {
+        "properties": {
+          "reason": {
+            "description": "The merchant's note.",
+            "type": "string"
+          },
+          "reasonCode": {
+            "enum": [
+              "requested_by_customer",
+              "nonpayment",
+              "fraudulent",
+              "other"
+            ],
+            "type": "string"
+          },
+          "when": {
+            "default": "period_end",
+            "enum": [
+              "period_end",
+              "now"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SubscriptionChangeOptionRequest": {
+        "properties": {
+          "optionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "optionId"
         ],
         "type": "object"
       },
@@ -12057,6 +14182,230 @@
           "periodStart",
           "periodEnd",
           "status"
+        ],
+        "type": "object"
+      },
+      "SubscriptionPriceChangeCanceledData": {
+        "description": "Body of subscription.price_change_canceled. A price increase the buyer was notified of was canceled, or replaced by a change that raises nothing; the buyer's notice that it is off was durably requested in the same transaction. Carries the withdrawn version and date.\n",
+        "properties": {
+          "effectiveAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "productVersionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "subscriptionId": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          }
+        },
+        "required": [
+          "subscriptionId",
+          "productVersionId",
+          "effectiveAt"
+        ],
+        "type": "object"
+      },
+      "SubscriptionPriceChangeScheduledData": {
+        "description": "Body of subscription.price_change_scheduled. A price increase was scheduled on the subscription and the buyer's notice was durably requested in the same transaction.\n",
+        "properties": {
+          "effectiveAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "productVersionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "subscriptionId": {
+            "$ref": "#/components/schemas/SubscriptionId"
+          }
+        },
+        "required": [
+          "subscriptionId",
+          "productVersionId",
+          "effectiveAt"
+        ],
+        "type": "object"
+      },
+      "SupportConversation": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "dashboard",
+              "portal",
+              "email"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bug",
+              "question",
+              "feedback",
+              "billing"
+            ],
+            "type": "string"
+          },
+          "lastMessageAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SupportMessage"
+            },
+            "type": "array"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "waiting_team",
+              "waiting_customer",
+              "resolved",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "status",
+          "channel",
+          "messages",
+          "createdAt",
+          "lastMessageAt"
+        ],
+        "type": "object"
+      },
+      "SupportMessage": {
+        "properties": {
+          "author": {
+            "enum": [
+              "customer",
+              "team"
+            ],
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "staffId": {
+            "description": "Backoffice reads only.",
+            "type": "string"
+          },
+          "staffName": {
+            "description": "Backoffice reads only.",
+            "type": "string"
+          },
+          "via": {
+            "description": "dashboard, portal, email or backoffice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "body",
+          "via",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "SupportReply": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "SupportTicketSummary": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "dashboard",
+              "portal",
+              "email"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bug",
+              "question",
+              "feedback",
+              "billing"
+            ],
+            "type": "string"
+          },
+          "lastMessageAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "replies": {
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "waiting_team",
+              "waiting_customer",
+              "resolved",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "status",
+          "channel",
+          "replies",
+          "createdAt",
+          "lastMessageAt"
         ],
         "type": "object"
       },
@@ -12513,6 +14862,77 @@
         ],
         "type": "object"
       },
+      "UpcomingInvoice": {
+        "properties": {
+          "asOf": {
+            "description": "Usage stored up to this instant is priced.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "billingMode": {
+            "description": "In arrears the bill is issued at periodEnd; in advance, at periodStart.",
+            "enum": [
+              "advance",
+              "arrears"
+            ],
+            "type": "string"
+          },
+          "currency": {
+            "description": "Empty when outcome is no_invoice because nothing renews.",
+            "type": "string"
+          },
+          "endsAtPeriodEnd": {
+            "description": "The buyer canceled at the period end; nothing renews after it.",
+            "type": "boolean"
+          },
+          "lineItems": {
+            "description": "Each line's id is the zero UUID, since the lines are never kept.",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineItem"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "What the boundary does with the total. `charge`: issued and owed. `below_minimum`: under the minimum charge, carried to the next period. `credit`: negative, carried as credit for the next periods. `no_invoice`: nothing is issued (a plan period that billed nothing, or an advance subscription ending at this boundary).\n",
+            "enum": [
+              "charge",
+              "below_minimum",
+              "credit",
+              "no_invoice"
+            ],
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "subtotal": {
+            "description": "Decimal string; empty when outcome is no_invoice because nothing renews.",
+            "type": "string"
+          },
+          "total": {
+            "description": "Decimal string; includes what an earlier period carried. Empty when outcome is no_invoice because nothing renews.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "subtotal",
+          "total",
+          "periodStart",
+          "periodEnd",
+          "billingMode",
+          "asOf",
+          "endsAtPeriodEnd",
+          "outcome",
+          "lineItems"
+        ],
+        "type": "object"
+      },
       "UpdateMeterRequest": {
         "description": "Mutable meter fields; omitted fields are unchanged. `name` is immutable.",
         "properties": {
@@ -12644,6 +15064,39 @@
           "from",
           "to",
           "meters"
+        ],
+        "type": "object"
+      },
+      "UsageThreshold": {
+        "properties": {
+          "billedInPeriod": {
+            "description": "What partial bills charged in the open period; the period's bill deducts it.",
+            "type": "string"
+          },
+          "currency": {
+            "example": "BRL",
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "usageThreshold": {
+            "description": "The threshold, or null when the subscription bills only at its boundary.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "usageThreshold",
+          "currency",
+          "billedInPeriod"
         ],
         "type": "object"
       },
@@ -12925,6 +15378,14 @@
             "description": "Decimal string.",
             "type": "string"
           },
+          "expiresAt": {
+            "description": "Credit only, behind the `expiring_credits` preview (#432; 403 `expiring_credits_unavailable` without it). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "idempotencyKey": {
             "description": "When set, the mutation is idempotent under this key.",
             "type": [
@@ -13105,6 +15566,7 @@
           "checkout.session.created",
           "checkout.session.completed",
           "checkout.session.expired",
+          "checkout.session.abandoned",
           "customer.created",
           "customer.converted",
           "invoice.finalized",
@@ -13127,6 +15589,8 @@
           "subscription.cancel_unscheduled",
           "subscription.canceled",
           "subscription.past_due",
+          "subscription.price_change_scheduled",
+          "subscription.price_change_canceled",
           "refund_request.created",
           "payment.duplicate_detected",
           "payment.duplicate_refunded",
@@ -13188,7 +15652,7 @@
         "type": "object"
       },
       "WithdrawalWaiver": {
-        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`.\n",
+        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.\n",
         "properties": {
           "text": {
             "type": "string"
@@ -14162,6 +16626,141 @@
         "x-infi-scope": "customers:write"
       }
     },
+    "/v1/licenses/activate": {
+      "post": {
+        "description": "Opens an instance on a live key with a free slot. Past the activation limit it answers 400 `license_activation_limit`; a revoked key 400 `license_key_disabled`; an expired one 400 `license_key_expired`. Each call opens a new instance, as on Lemon Squeezy: deactivate the old one to move a machine. Rate limited per address and per key (about 60 a minute).\n",
+        "operationId": "licenses_activate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseActivateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseActivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LicenseActivated"
+          },
+          "400": {
+            "$ref": "#/components/responses/LicenseActivated"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/LicenseActivated"
+          },
+          "422": {
+            "$ref": "#/components/responses/LicenseActivated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Activate a license key on one instance (a machine, a site)",
+        "tags": [
+          "licenses"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "licenses:write"
+      }
+    },
+    "/v1/licenses/deactivate": {
+      "post": {
+        "description": "Idempotent by state: an instance already deactivated answers the same. On an imported key, an instance id Infi never issued frees one of the activations made on Lemon Squeezy.\n",
+        "operationId": "licenses_deactivate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseDeactivateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseDeactivateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LicenseDeactivated"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/LicenseDeactivated"
+          },
+          "422": {
+            "$ref": "#/components/responses/LicenseDeactivated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Free an instance's slot",
+        "tags": [
+          "licenses"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "licenses:write"
+      }
+    },
+    "/v1/licenses/validate": {
+      "post": {
+        "description": "200 with `valid: true` for a live key; 200 with `valid: false` and the reason for a disabled (refunded, charged back, revoked) or expired key; 404 for an unknown key or instance. An imported key answers for the instance ids Lemon Squeezy gave its app while it still holds imported activations. Writes nothing.\n",
+        "operationId": "licenses_validate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseValidateRequest"
+              }
+            },
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/LicenseValidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/LicenseValidated"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/LicenseValidated"
+          },
+          "422": {
+            "$ref": "#/components/responses/LicenseValidated"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Check whether a license key (and one of its instances) unlocks the app now",
+        "tags": [
+          "licenses"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "licenses:write"
+      }
+    },
     "/v1/links/drafts/{draftKey}": {
       "get": {
         "description": "The read a chat card makes, with `hash`. A different hash answers 412 and the current draft.",
@@ -14849,6 +17448,343 @@
         "x-infi-scope": "products:write"
       }
     },
+    "/v1/subscriptions": {
+      "get": {
+        "description": "The account's subscriptions, newest first, each with its payer, price option, amount and the period in course. Waits behind the `subscriptions_api` preview: an account without it answers 404 `subscriptions_api_not_available`.\n",
+        "operationId": "subscriptions_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "incomplete",
+                "trialing",
+                "active",
+                "past_due",
+                "paused",
+                "canceled"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only this customer's (`cus_` id).",
+            "in": "query",
+            "name": "customerId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/FacadeLimit"
+          },
+          {
+            "$ref": "#/components/parameters/FacadeCursor"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "$ref": "#/components/schemas/PublicSubscription"
+                      },
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A page of subscriptions"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List subscriptions",
+        "tags": [
+          "subscriptions"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "subscriptions:read"
+      }
+    },
+    "/v1/subscriptions/{subscriptionId}": {
+      "get": {
+        "description": "One subscription. Another account's answers 404.",
+        "operationId": "subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSubscription"
+                }
+              }
+            },
+            "description": "The subscription"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Get a subscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "subscriptions:read"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subscriptionId",
+          "required": true,
+          "schema": {
+            "pattern": "^sub_",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/v1/subscriptions/{subscriptionId}/cancel": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subscriptionId",
+          "required": true,
+          "schema": {
+            "pattern": "^sub_",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "`when: period_end` (the default) keeps the paid period usable and ends the subscription at its boundary instead of renewing; it can be undone with `subscriptions_uncancel` until then, and asking twice changes nothing. `when: now` ends it at once, as the dashboard's cancel does.\n",
+        "operationId": "subscriptions_cancel",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionCancelRequest"
+              }
+            }
+          },
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSubscription"
+                }
+              }
+            },
+            "description": "The subscription after the cancellation"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Cancel a subscription",
+        "tags": [
+          "subscriptions"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "subscriptions:write"
+      }
+    },
+    "/v1/subscriptions/{subscriptionId}/change-option": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subscriptionId",
+          "required": true,
+          "schema": {
+            "pattern": "^sub_",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Schedules the move to another price option of the same product at the next billing boundary, shown as `scheduledChange`; nothing is charged or prorated now, and the renewal bills the new option. Choosing the current option withdraws a scheduled move. The option must be recurring, in the same currency and cycle, and not dearer in anything it charges (base price, each meter's price, consumption rates, committed minimum; a new meter or different tiers count as dearer): a price increase needs the buyer's notice and answers 409 `price_increase_needs_notice`. A subscription billed in advance with usage answers 409 `option_change_metered_in_advance`. A subscription on a plan answers 409 `subscription_on_plan`. A change is never written over another: while another version is scheduled (a move, or an amendment the buyer was told of) any other option answers 409 `option_change_already_scheduled`, and asking for the same option again answers the subscription as it stands. The current option withdraws only a change that raises nothing; an announced price increase is withdrawn by canceling the amendment.\n",
+        "operationId": "subscriptions_change_option",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscriptionChangeOptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSubscription"
+                }
+              }
+            },
+            "description": "The subscription with the scheduled change"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Move a subscription to another price option",
+        "tags": [
+          "subscriptions"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "subscriptions:write"
+      }
+    },
+    "/v1/subscriptions/{subscriptionId}/uncancel": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "subscriptionId",
+          "required": true,
+          "schema": {
+            "pattern": "^sub_",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "Withdraws a cancellation at the period end, so the subscription renews again. One not set to end is answered as it is; one already canceled answers 409. Only the merchant's own cancellation can be withdrawn: one the buyer asked for (`cancelRequestedBy: buyer`) answers 409 `canceled_by_buyer`.\n",
+        "operationId": "subscriptions_uncancel",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSubscription"
+                }
+              }
+            },
+            "description": "The subscription"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Undo a cancellation at the period end",
+        "tags": [
+          "subscriptions"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "subscriptions:write"
+      }
+    },
     "/v1/usage": {
       "get": {
         "description": "Without `from` and `to`, the service's default window applies.",
@@ -15009,7 +17945,7 @@
         "x-infi-scope": "config:read"
       },
       "post": {
-        "description": "Adds the endpoint, or changes the events of one `config_apply` created, in one call: it plans and applies the account's company document plus this endpoint, so nothing else moves. On sandbox it applies: 201 with the signing `secret`, shown once (200 without a secret when only the events changed). On live (ADR 0070) it only records a proposal: 202 with the `approvalUrl` where a person approves it, and nothing is applied. An endpoint already subscribed with these events answers 200 `unchanged`. A URL that exists but was not created by config answers 409 `webhook_unmanaged`; nothing is applied.\n",
+        "description": "Adds the endpoint, or changes the events of one `config_apply` created, in one call: it plans and applies the account's company document plus this endpoint, so nothing else moves. On sandbox it applies: 201 with the signing `secret`, shown once (200 without a secret when only the events changed). On live (ADR 0070) it only records a proposal: 202 with the `approvalUrl` where a person approves it, and nothing is applied. An endpoint already subscribed with these events answers 200 `unchanged`. A URL that exists but was not created by config answers 409 `webhook_unmanaged`; nothing is applied. If the account keeps changing while the call plans and applies (other products or endpoints written at the same moment), it plans again from the new state a few times and then answers 503 `account_busy`; nothing is applied and the same call can be sent again.\n",
         "operationId": "webhooks_subscribe",
         "parameters": [
           {
@@ -15074,6 +18010,9 @@
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
+          },
+          "503": {
+            "$ref": "#/components/responses/ServiceUnavailable"
           }
         },
         "summary": "Subscribe a URL to events",
@@ -15128,8 +18067,16 @@
       "name": "checkouts"
     },
     {
+      "description": "Public API (facade) subscriptions, read and changed by the merchant's server (preview subscriptions_api).",
+      "name": "subscriptions"
+    },
+    {
       "description": "Public API (facade) webhook endpoints, subscribed in one call.",
       "name": "webhooks"
+    },
+    {
+      "description": "The license API a merchant's app calls (ADR 0078), shaped like Lemon Squeezy's: activate, validate and deactivate a license key. Form-encoded or JSON bodies, snake_case fields. Accepts a publishable key (`pk_`, scope `licenses:write`) so it can ship inside a desktop app; only an `sk_` gets the buyer's name and e-mail back. No Idempotency-Key. In preview (ADR 0077).\n",
+      "name": "licenses"
     }
   ]
 }
