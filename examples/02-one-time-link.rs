@@ -24,7 +24,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
                 name: "1h mentoring".into(),
                 description: Some("One individual session".into()),
                 pricing_model: ProductOfferValuesPricingModel::OneTime,
-                currency: ProductOfferValuesCurrency::BRL,
+                currency: ProductOfferValuesCurrency::USD,
                 base_price: Some("150.00".into()),
                 ..Default::default()
             },

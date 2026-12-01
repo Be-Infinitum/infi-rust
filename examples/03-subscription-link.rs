@@ -16,7 +16,7 @@ fn offer(description: &str) -> ProductOfferValues {
         name: "Monthly club".into(),
         description: Some(description.into()),
         pricing_model: ProductOfferValuesPricingModel::Subscription,
-        currency: ProductOfferValuesCurrency::BRL,
+        currency: ProductOfferValuesCurrency::USD,
         base_price: Some("29.90".into()),
         billing_cycle: Some(ProductOfferValuesBillingCycle::Monthly),
         ..Default::default()

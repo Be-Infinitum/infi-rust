@@ -24,7 +24,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
             body: ProductOfferValues {
                 name: "Summaries API".into(),
                 pricing_model: ProductOfferValuesPricingModel::Usage,
-                currency: ProductOfferValuesCurrency::BRL,
+                currency: ProductOfferValuesCurrency::USD,
                 usage: Some(ProductOfferUsage {
                     unit: "request".into(),
                     unit_amount: "0.05".into(),

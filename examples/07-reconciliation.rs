@@ -24,7 +24,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
             body: ProductOfferValues {
                 name: "Reconciliation product".into(),
                 pricing_model: ProductOfferValuesPricingModel::Subscription,
-                currency: ProductOfferValuesCurrency::BRL,
+                currency: ProductOfferValuesCurrency::USD,
                 base_price: Some("10.00".into()),
                 billing_cycle: Some(ProductOfferValuesBillingCycle::Monthly),
                 ..Default::default()

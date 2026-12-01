@@ -24,7 +24,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
             name: Some("AI credits".into()),
             r#type: CompanyProductType::Agent,
             pricing_model: CompanyProductPricingModel::Prepaid,
-            currency: Some("BRL".into()),
+            currency: Some("USD".into()),
             base_price: Some("0".into()),
             billing_cycle: Some(CompanyProductBillingCycle::Monthly),
             meters: Some(vec![CompanyMeter {

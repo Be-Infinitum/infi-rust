@@ -22,7 +22,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
                 name: Some("Pro plan".into()),
                 r#type: CompanyProductType::Item,
                 pricing_model: CompanyProductPricingModel::Subscription,
-                currency: Some("BRL".into()),
+                currency: Some("USD".into()),
                 base_price: Some("49.90".into()),
                 billing_cycle: Some(CompanyProductBillingCycle::Monthly),
                 ..Default::default()
@@ -32,7 +32,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
                 name: Some("Pay-per-use API".into()),
                 r#type: CompanyProductType::Agent,
                 pricing_model: CompanyProductPricingModel::Usage,
-                currency: Some("BRL".into()),
+                currency: Some("USD".into()),
                 meters: Some(vec![CompanyMeter {
                     key: "requests".into(),
                     unit: CompanyMeterUnit::Request,
@@ -52,7 +52,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
                 name: Some("AI credits".into()),
                 r#type: CompanyProductType::Agent,
                 pricing_model: CompanyProductPricingModel::Prepaid,
-                currency: Some("BRL".into()),
+                currency: Some("USD".into()),
                 base_price: Some("0".into()),
                 billing_cycle: Some(CompanyProductBillingCycle::Monthly),
                 meters: Some(vec![CompanyMeter {

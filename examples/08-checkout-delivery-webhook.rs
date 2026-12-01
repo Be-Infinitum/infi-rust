@@ -23,7 +23,7 @@ async fn run(client: Client) -> Result<(), BoxError> {
             body: ProductOfferValues {
                 name: "PDF guide".into(),
                 pricing_model: ProductOfferValuesPricingModel::OneTime,
-                currency: ProductOfferValuesCurrency::BRL,
+                currency: ProductOfferValuesCurrency::USD,
                 base_price: Some("19.00".into()),
                 ..Default::default()
             },
