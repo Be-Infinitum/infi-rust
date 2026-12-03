@@ -1083,6 +1083,16 @@ pub enum BusinessAppearanceRadius {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct BuyerRememberToken {
+    /// Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    /// The device token a remembered charge returned (ADR 0091).
+    #[serde(rename = "rememberToken")]
+    pub remember_token: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct BuyerTokenResponse {
     #[serde(rename = "expiresAt")]
     pub expires_at: String,
@@ -1306,6 +1316,13 @@ pub struct CheckoutChargeRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub remember_text_version: Option<String>,
+    /// The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.
+    #[serde(
+        rename = "rememberToken",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remember_token: Option<String>,
     /// `embed` when the page paying is inside a merchant's iframe. On a UK Ltd sale it makes a redirect-based method return to the embed's own Order page (`/pay` refuses to be framed). Omit on `/pay`. Infi builds the return URL; the browser never supplies one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<CheckoutChargeRequestSurface>,
@@ -1600,6 +1617,13 @@ pub struct CheckoutSession {
     /// Compatibility projection derived from paymentOptions. Always present.
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
+    /// The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+    #[serde(
+        rename = "checkoutV2",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub checkout_v2: Option<bool>,
     /// The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crypto: Option<CryptoInstructions>,
@@ -4398,6 +4422,13 @@ pub struct InvoiceChargeRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub remember_text_version: Option<String>,
+    /// The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.
+    #[serde(
+        rename = "rememberToken",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub remember_token: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<i64>,
     /// `embed` when the page paying is inside a merchant's iframe. On a UK Ltd sale it makes a redirect-based method return to the embed's own Order page (`/pay` refuses to be framed). Omit on `/pay`. Infi builds the return URL; the browser never supplies one.
@@ -5163,6 +5194,13 @@ pub struct LinkCheckoutSession {
     pub buyer_country: Option<String>,
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
+    /// The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+    #[serde(
+        rename = "checkoutV2",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub checkout_v2: Option<bool>,
     /// The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crypto: Option<CryptoInstructions>,
@@ -6495,6 +6533,13 @@ pub struct PaymentLinkView {
     pub cancel_url: Option<String>,
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
+    /// The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+    #[serde(
+        rename = "checkoutV2",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub checkout_v2: Option<bool>,
     /// What a link with choices offers, in its order: the buyer buys one. Absent on a link that sells one option. An archived option is left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub choices: Option<Vec<PaymentLinkChoice>>,
@@ -8611,6 +8656,22 @@ pub struct ReceivingCurrencyBalance {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct RecognizedBuyer {
+    /// ISO 3166-1 alpha-2; only under text v2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    pub email: String,
+    /// Only for a purchase remembered under text v2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    /// CPF/CNPJ as typed; only under text v2.
+    #[serde(rename = "taxId", default, skip_serializing_if = "Option::is_none")]
+    pub tax_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Refund {
     /// Decimal string.
     pub amount: String,
@@ -9021,6 +9082,8 @@ pub struct SessionBootstrapRequest {
     /// Display name for the new tenant
     #[serde(rename = "accountName")]
     pub account_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attribution: Option<SignupAttribution>,
     /// The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub country: Option<String>,
@@ -9181,6 +9244,49 @@ pub enum SessionSyncResponseOnboardingStep {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
+}
+
+/// The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct SignupAttribution {
+    /// The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cta: Option<String>,
+    /// Meta's click id cookie (`_fbc`), or one built from `fbclid`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fbc: Option<String>,
+    /// Meta's browser id cookie (`_fbp`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fbp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gbraid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gclid: Option<String>,
+    /// The page the visitor first landed on.
+    #[serde(
+        rename = "landingUrl",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub landing_url: Option<String>,
+    #[serde(
+        rename = "utmCampaign",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub utm_campaign: Option<String>,
+    #[serde(
+        rename = "utmContent",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub utm_content: Option<String>,
+    #[serde(rename = "utmMedium", default, skip_serializing_if = "Option::is_none")]
+    pub utm_medium: Option<String>,
+    #[serde(rename = "utmSource", default, skip_serializing_if = "Option::is_none")]
+    pub utm_source: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wbraid: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -10905,9 +11011,12 @@ pub enum WebhookSubscriptionStatus {
     Unknown,
 }
 
-/// Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
+/// Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. On a `checkoutV2` page it is `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WithdrawalWaiver {
+    /// The short line beside the box (wd-v2 only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
     pub text: String,
     pub version: String,
 }

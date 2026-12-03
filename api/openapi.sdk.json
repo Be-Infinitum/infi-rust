@@ -2420,6 +2420,22 @@
         },
         "type": "object"
       },
+      "BuyerRememberToken": {
+        "properties": {
+          "locale": {
+            "description": "Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.\n",
+            "type": "string"
+          },
+          "rememberToken": {
+            "description": "The device token a remembered charge returned (ADR 0091).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rememberToken"
+        ],
+        "type": "object"
+      },
       "CLIProject": {
         "properties": {
           "machine": {
@@ -2701,6 +2717,10 @@
           },
           "rememberTextVersion": {
             "description": "The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.\n",
+            "type": "string"
+          },
+          "rememberToken": {
+            "description": "The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.\n",
             "type": "string"
           },
           "surface": {
@@ -3042,6 +3062,10 @@
           },
           "cardEnabled": {
             "description": "Compatibility projection derived from paymentOptions. Always present.",
+            "type": "boolean"
+          },
+          "checkoutV2": {
+            "description": "The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
             "type": "boolean"
           },
           "crypto": {
@@ -7252,6 +7276,10 @@
           "cardEnabled": {
             "type": "boolean"
           },
+          "checkoutV2": {
+            "description": "The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
+            "type": "boolean"
+          },
           "crypto": {
             "$ref": "#/components/schemas/CryptoInstructions",
             "description": "The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount."
@@ -9199,6 +9227,10 @@
             ]
           },
           "cardEnabled": {
+            "type": "boolean"
+          },
+          "checkoutV2": {
+            "description": "The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.\n",
             "type": "boolean"
           },
           "choices": {
@@ -12353,6 +12385,33 @@
         ],
         "type": "object"
       },
+      "RecognizedBuyer": {
+        "properties": {
+          "country": {
+            "description": "ISO 3166-1 alpha-2; only under text v2.",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "name": {
+            "description": "Only for a purchase remembered under text v2.",
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "taxId": {
+            "description": "CPF/CNPJ as typed; only under text v2.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "Refund": {
         "properties": {
           "amount": {
@@ -12989,6 +13048,9 @@
             "description": "Display name for the new tenant",
             "type": "string"
           },
+          "attribution": {
+            "$ref": "#/components/schemas/SignupAttribution"
+          },
           "country": {
             "description": "The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
             "type": "string"
@@ -13190,6 +13252,49 @@
           "needsOnboarding",
           "memberships"
         ],
+        "type": "object"
+      },
+      "SignupAttribution": {
+        "description": "The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.\n",
+        "properties": {
+          "cta": {
+            "description": "The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.\n",
+            "type": "string"
+          },
+          "fbc": {
+            "description": "Meta's click id cookie (`_fbc`), or one built from `fbclid`.",
+            "type": "string"
+          },
+          "fbp": {
+            "description": "Meta's browser id cookie (`_fbp`).",
+            "type": "string"
+          },
+          "gbraid": {
+            "type": "string"
+          },
+          "gclid": {
+            "type": "string"
+          },
+          "landingUrl": {
+            "description": "The page the visitor first landed on.",
+            "type": "string"
+          },
+          "utmCampaign": {
+            "type": "string"
+          },
+          "utmContent": {
+            "type": "string"
+          },
+          "utmMedium": {
+            "type": "string"
+          },
+          "utmSource": {
+            "type": "string"
+          },
+          "wbraid": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "SignupDocument": {
@@ -15654,8 +15759,12 @@
         "type": "object"
       },
       "WithdrawalWaiver": {
-        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.\n",
+        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. On a `checkoutV2` page it is `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.\n",
         "properties": {
+          "summary": {
+            "description": "The short line beside the box (wd-v2 only).",
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
