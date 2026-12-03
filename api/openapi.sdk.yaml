@@ -2328,6 +2328,11 @@ components:
             True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.
 
         withdrawalWaiver: {$ref: "#/components/schemas/WithdrawalWaiver"}
+        checkoutV2:
+          type: boolean
+          description: >
+            The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+
         unavailableReason:
           type: string
           enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle, usage_not_sold_by_link]
@@ -4874,11 +4879,14 @@ components:
       type: object
       required: [version, text]
       description: >
-        Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
+        Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. On a `checkoutV2` page it is `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
 
       properties:
         version: {type: string, example: wd-v1}
         text: {type: string}
+        summary:
+          type: string
+          description: The short line beside the box (wd-v2 only).
     CheckoutMandate:
       type: object
       required: [version, text]
@@ -5082,6 +5090,11 @@ components:
             True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.
 
         withdrawalWaiver: {$ref: "#/components/schemas/WithdrawalWaiver"}
+        checkoutV2:
+          type: boolean
+          description: >
+            The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+
         personal: {$ref: "#/components/schemas/PersonalLinkView"}
         unavailableReason:
           type: string
@@ -5264,6 +5277,11 @@ components:
             True when the offer is a credit package (a one-off sale whose product grants credits when paid) and the UK Ltd collects it: the page may offer "automatic top-up", and the charge then takes `autoTopup: true` to save the card under the mandate. Always present.
 
         withdrawalWaiver: {$ref: "#/components/schemas/WithdrawalWaiver"}
+        checkoutV2:
+          type: boolean
+          description: >
+            The Account's buyer pages are the redesign (preview `checkout_v2`): the page picks its layout from it, and the waiver it carries is the short `wd-v2`. Always present.
+
         personal: {$ref: "#/components/schemas/PersonalLinkView"}
         unavailableReason:
           type: string
@@ -5350,6 +5368,11 @@ components:
           type: string
           description: >
             The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.
+
+        rememberToken:
+          type: string
+          description: >
+            The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.
 
         surface:
           type: string
@@ -6134,6 +6157,33 @@ components:
                 secret: {type: string, description: Only when the key was minted by this call.}
                 name: {type: string}
                 reused: {type: boolean, description: The project already held this key; no secret is returned.}
+    SignupAttribution:
+      type: object
+      description: >
+        The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.
+
+      properties:
+        utmSource: {type: string}
+        utmMedium: {type: string}
+        utmCampaign: {type: string}
+        utmContent: {type: string}
+        cta:
+          type: string
+          description: >
+            The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.
+
+        landingUrl:
+          type: string
+          description: The page the visitor first landed on.
+        fbc:
+          type: string
+          description: Meta's click id cookie (`_fbc`), or one built from `fbclid`.
+        fbp:
+          type: string
+          description: Meta's browser id cookie (`_fbp`).
+        gclid: {type: string}
+        gbraid: {type: string}
+        wbraid: {type: string}
     SessionBootstrapRequest:
       type: object
       required: [accountName]
@@ -6178,6 +6228,8 @@ components:
         signupNote:
           type: string
           description: What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.
+        attribution:
+          $ref: '#/components/schemas/SignupAttribution'
     SessionBootstrapResponse:
       type: object
       required: [email, tenant, user]
@@ -6931,6 +6983,25 @@ components:
       properties:
         challengeId: {type: string, format: uuid}
         code: {type: string, pattern: "^[0-9]{6}$"}
+    BuyerRememberToken:
+      type: object
+      required: [rememberToken]
+      properties:
+        rememberToken: {type: string, description: The device token a remembered charge returned (ADR 0091).}
+        locale:
+          type: string
+          description: >
+            Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.
+
+    RecognizedBuyer:
+      type: object
+      required: [email]
+      properties:
+        email: {type: string, format: email}
+        phone: {type: string}
+        name: {type: string, description: Only for a purchase remembered under text v2.}
+        country: {type: string, description: ISO 3166-1 alpha-2; only under text v2.}
+        taxId: {type: string, description: CPF/CNPJ as typed; only under text v2.}
     CLIProject:
       type: object
       required: [projectId]
