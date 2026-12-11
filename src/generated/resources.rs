@@ -9,6 +9,16 @@ use crate::error::Error;
 use crate::generated::types::*;
 
 impl Client {
+    /// Operations of the `affiliates` tag.
+    pub fn affiliates(&self) -> AffiliatesService {
+        AffiliatesService { c: self.clone() }
+    }
+
+    /// Operations of the `catalog` tag.
+    pub fn catalog(&self) -> CatalogService {
+        CatalogService { c: self.clone() }
+    }
+
     /// Operations of the `checkouts` tag.
     pub fn checkouts(&self) -> CheckoutsService {
         CheckoutsService { c: self.clone() }
@@ -44,9 +54,24 @@ impl Client {
         PaymentsService { c: self.clone() }
     }
 
+    /// Operations of the `payouts` tag.
+    pub fn payouts(&self) -> PayoutsService {
+        PayoutsService { c: self.clone() }
+    }
+
     /// Operations of the `products` tag.
     pub fn products(&self) -> ProductsService {
         ProductsService { c: self.clone() }
+    }
+
+    /// Operations of the `receiving` tag.
+    pub fn receiving(&self) -> ReceivingService {
+        ReceivingService { c: self.clone() }
+    }
+
+    /// Operations of the `sites` tag.
+    pub fn sites(&self) -> SitesService {
+        SitesService { c: self.clone() }
     }
 
     /// Operations of the `subscriptions` tag.
@@ -63,6 +88,18 @@ impl Client {
     pub fn webhooks(&self) -> WebhooksService {
         WebhooksService { c: self.clone() }
     }
+}
+
+/// Operations of the `affiliates` tag (`client.affiliates()`).
+#[derive(Debug, Clone)]
+pub struct AffiliatesService {
+    c: Client,
+}
+
+/// Operations of the `catalog` tag (`client.catalog()`).
+#[derive(Debug, Clone)]
+pub struct CatalogService {
+    c: Client,
 }
 
 /// Operations of the `checkouts` tag (`client.checkouts()`).
@@ -107,9 +144,27 @@ pub struct PaymentsService {
     c: Client,
 }
 
+/// Operations of the `payouts` tag (`client.payouts()`).
+#[derive(Debug, Clone)]
+pub struct PayoutsService {
+    c: Client,
+}
+
 /// Operations of the `products` tag (`client.products()`).
 #[derive(Debug, Clone)]
 pub struct ProductsService {
+    c: Client,
+}
+
+/// Operations of the `receiving` tag (`client.receiving()`).
+#[derive(Debug, Clone)]
+pub struct ReceivingService {
+    c: Client,
+}
+
+/// Operations of the `sites` tag (`client.sites()`).
+#[derive(Debug, Clone)]
+pub struct SitesService {
     c: Client,
 }
 
@@ -129,6 +184,296 @@ pub struct UsageService {
 #[derive(Debug, Clone)]
 pub struct WebhooksService {
     c: Client,
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliate-programs (scope billing:read): List the programs this business promotes
+    pub async fn list_programs(&self) -> Result<AffiliatesListProgramsResponse, Error> {
+        self.list_programs_with(CallOptions::default()).await
+    }
+
+    /// Like [`list_programs`](Self::list_programs), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_programs_with(
+        &self,
+        opts: CallOptions,
+    ) -> Result<AffiliatesListProgramsResponse, Error> {
+        let req = Request::new("GET", "/v1/affiliate-programs");
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliate-programs/commissions (scope billing:read): List commissions earned as an affiliate
+    pub async fn list_earned_commissions(
+        &self,
+    ) -> Result<AffiliatesListEarnedCommissionsResponse, Error> {
+        self.list_earned_commissions_with(CallOptions::default())
+            .await
+    }
+
+    /// Like [`list_earned_commissions`](Self::list_earned_commissions), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_earned_commissions_with(
+        &self,
+        opts: CallOptions,
+    ) -> Result<AffiliatesListEarnedCommissionsResponse, Error> {
+        let req = Request::new("GET", "/v1/affiliate-programs/commissions");
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `affiliates_apply`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesApplyPath {
+    /// `slug`
+    pub slug: String,
+}
+
+/// The parameters of `affiliates_apply`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesApplyInput {
+    pub path: AffiliatesApplyPath,
+}
+
+impl AffiliatesService {
+    /// POST /v1/affiliate-programs/{slug}/apply (scope billing:write): Apply to another business's affiliate program
+    pub async fn apply(&self, input: AffiliatesApplyInput) -> Result<AffiliateMembership, Error> {
+        self.apply_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`apply`](Self::apply), with call options (idempotency key, `If-Match`, channel).
+    pub async fn apply_with(
+        &self,
+        input: AffiliatesApplyInput,
+        opts: CallOptions,
+    ) -> Result<AffiliateMembership, Error> {
+        let mut req = Request::new("POST", "/v1/affiliate-programs/{slug}/apply");
+        req.path_param("slug", input.path.slug);
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The query parameters of `affiliates_list`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesListQuery {
+    /// `status`
+    pub status: Option<String>,
+}
+
+/// The parameters of `affiliates_list`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesListInput {
+    pub query: AffiliatesListQuery,
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliates (scope billing:read): List affiliates
+    pub async fn list(&self, input: AffiliatesListInput) -> Result<AffiliatesListResponse, Error> {
+        self.list_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`list`](Self::list), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_with(
+        &self,
+        input: AffiliatesListInput,
+        opts: CallOptions,
+    ) -> Result<AffiliatesListResponse, Error> {
+        let mut req = Request::new("GET", "/v1/affiliates");
+        if let Some(v) = input.query.status {
+            req.query("status", v);
+        }
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The query parameters of `affiliates_list_commissions`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesListCommissionsQuery {
+    /// `affiliateId`
+    pub affiliate_id: Option<String>,
+}
+
+/// The parameters of `affiliates_list_commissions`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesListCommissionsInput {
+    pub query: AffiliatesListCommissionsQuery,
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliates/commissions (scope billing:read): List what sales paid affiliates
+    pub async fn list_commissions(
+        &self,
+        input: AffiliatesListCommissionsInput,
+    ) -> Result<AffiliatesListCommissionsResponse, Error> {
+        self.list_commissions_with(input, CallOptions::default())
+            .await
+    }
+
+    /// Like [`list_commissions`](Self::list_commissions), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_commissions_with(
+        &self,
+        input: AffiliatesListCommissionsInput,
+        opts: CallOptions,
+    ) -> Result<AffiliatesListCommissionsResponse, Error> {
+        let mut req = Request::new("GET", "/v1/affiliates/commissions");
+        if let Some(v) = input.query.affiliate_id {
+            req.query("affiliateId", v);
+        }
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliates/program (scope billing:read): Read the affiliate program
+    pub async fn get_program(&self) -> Result<AffiliateProgram, Error> {
+        self.get_program_with(CallOptions::default()).await
+    }
+
+    /// Like [`get_program`](Self::get_program), with call options (idempotency key, `If-Match`, channel).
+    pub async fn get_program_with(&self, opts: CallOptions) -> Result<AffiliateProgram, Error> {
+        let req = Request::new("GET", "/v1/affiliates/program");
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The parameters of `affiliates_set_program`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesSetProgramInput {
+    pub body: AffiliateProgram,
+}
+
+impl AffiliatesService {
+    /// PUT /v1/affiliates/program (scope billing:write): Replace the affiliate program
+    pub async fn set_program(
+        &self,
+        input: AffiliatesSetProgramInput,
+    ) -> Result<AffiliateProgram, Error> {
+        self.set_program_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`set_program`](Self::set_program), with call options (idempotency key, `If-Match`, channel).
+    pub async fn set_program_with(
+        &self,
+        input: AffiliatesSetProgramInput,
+        opts: CallOptions,
+    ) -> Result<AffiliateProgram, Error> {
+        let mut req = Request::new("PUT", "/v1/affiliates/program");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `affiliates_get`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesGetPath {
+    /// `affiliateId`
+    pub affiliate_id: String,
+}
+
+/// The parameters of `affiliates_get`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesGetInput {
+    pub path: AffiliatesGetPath,
+}
+
+impl AffiliatesService {
+    /// GET /v1/affiliates/{affiliateId} (scope billing:read): Get an affiliate
+    pub async fn get(&self, input: AffiliatesGetInput) -> Result<AffiliatesGetResponse, Error> {
+        self.get_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`get`](Self::get), with call options (idempotency key, `If-Match`, channel).
+    pub async fn get_with(
+        &self,
+        input: AffiliatesGetInput,
+        opts: CallOptions,
+    ) -> Result<AffiliatesGetResponse, Error> {
+        let mut req = Request::new("GET", "/v1/affiliates/{affiliateId}");
+        req.path_param("affiliateId", input.path.affiliate_id);
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `affiliates_set_commission`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesSetCommissionPath {
+    /// `affiliateId`
+    pub affiliate_id: String,
+}
+
+/// The parameters of `affiliates_set_commission`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesSetCommissionInput {
+    pub path: AffiliatesSetCommissionPath,
+    pub body: AffiliatesSetCommissionRequest,
+}
+
+impl AffiliatesService {
+    /// PUT /v1/affiliates/{affiliateId}/commission (scope billing:write): Set an affiliate's own rate
+    pub async fn set_commission(
+        &self,
+        input: AffiliatesSetCommissionInput,
+    ) -> Result<StoreAffiliate, Error> {
+        self.set_commission_with(input, CallOptions::default())
+            .await
+    }
+
+    /// Like [`set_commission`](Self::set_commission), with call options (idempotency key, `If-Match`, channel).
+    pub async fn set_commission_with(
+        &self,
+        input: AffiliatesSetCommissionInput,
+        opts: CallOptions,
+    ) -> Result<StoreAffiliate, Error> {
+        let mut req = Request::new("PUT", "/v1/affiliates/{affiliateId}/commission");
+        req.path_param("affiliateId", input.path.affiliate_id);
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `affiliates_decide`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesDecidePath {
+    /// `affiliateId`
+    pub affiliate_id: String,
+}
+
+/// The parameters of `affiliates_decide`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AffiliatesDecideInput {
+    pub path: AffiliatesDecidePath,
+    pub body: AffiliatesDecideRequest,
+}
+
+impl AffiliatesService {
+    /// POST /v1/affiliates/{affiliateId}/decision (scope billing:write): Decide on an affiliate
+    pub async fn decide(&self, input: AffiliatesDecideInput) -> Result<StoreAffiliate, Error> {
+        self.decide_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`decide`](Self::decide), with call options (idempotency key, `If-Match`, channel).
+    pub async fn decide_with(
+        &self,
+        input: AffiliatesDecideInput,
+        opts: CallOptions,
+    ) -> Result<StoreAffiliate, Error> {
+        let mut req = Request::new("POST", "/v1/affiliates/{affiliateId}/decision");
+        req.path_param("affiliateId", input.path.affiliate_id);
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl CatalogService {
+    /// GET /v1/catalog (scope config:read): Read the catalog
+    pub async fn read(&self) -> Result<CatalogRead, Error> {
+        self.read_with(CallOptions::default()).await
+    }
+
+    /// Like [`read`](Self::read), with call options (idempotency key, `If-Match`, channel).
+    pub async fn read_with(&self, opts: CallOptions) -> Result<CatalogRead, Error> {
+        let req = Request::new("GET", "/v1/catalog");
+        self.c.execute(req, &opts).await
+    }
 }
 
 /// The parameters of `checkouts_create`.
@@ -429,6 +774,30 @@ impl CustomersService {
     }
 }
 
+/// The parameters of `customers_create_lead`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct CustomersCreateLeadInput {
+    pub body: CustomersCreateLeadRequest,
+}
+
+impl CustomersService {
+    /// POST /v1/customers/leads (scope customers:write): Create a customer without a product
+    pub async fn create_lead(&self, input: CustomersCreateLeadInput) -> Result<Customer, Error> {
+        self.create_lead_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`create_lead`](Self::create_lead), with call options (idempotency key, `If-Match`, channel).
+    pub async fn create_lead_with(
+        &self,
+        input: CustomersCreateLeadInput,
+        opts: CallOptions,
+    ) -> Result<Customer, Error> {
+        let mut req = Request::new("POST", "/v1/customers/leads");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
 /// The path parameters of `customers_get`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CustomersGetPath {
@@ -622,6 +991,30 @@ impl LicensesService {
     }
 }
 
+/// The parameters of `links_create`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LinksCreateInput {
+    pub body: LinksCreateRequest,
+}
+
+impl LinksService {
+    /// POST /v1/links (scope links:write): Create a reusable checkout link for a product
+    pub async fn create(&self, input: LinksCreateInput) -> Result<PaymentLinkCreated, Error> {
+        self.create_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`create`](Self::create), with call options (idempotency key, `If-Match`, channel).
+    pub async fn create_with(
+        &self,
+        input: LinksCreateInput,
+        opts: CallOptions,
+    ) -> Result<PaymentLinkCreated, Error> {
+        let mut req = Request::new("POST", "/v1/links");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
 /// The path parameters of `links_get_draft`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LinksGetDraftPath {
@@ -784,6 +1177,44 @@ impl PaymentsService {
     }
 }
 
+/// The query parameters of `payments_summarize`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PaymentsSummarizeQuery {
+    /// `from`
+    pub from: Option<String>,
+    /// `to`
+    pub to: Option<String>,
+}
+
+/// The parameters of `payments_summarize`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PaymentsSummarizeInput {
+    pub query: PaymentsSummarizeQuery,
+}
+
+impl PaymentsService {
+    /// GET /v1/payments/summary (scope payments:read): Sum up sales in a period
+    pub async fn summarize(&self, input: PaymentsSummarizeInput) -> Result<SalesSummary, Error> {
+        self.summarize_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`summarize`](Self::summarize), with call options (idempotency key, `If-Match`, channel).
+    pub async fn summarize_with(
+        &self,
+        input: PaymentsSummarizeInput,
+        opts: CallOptions,
+    ) -> Result<SalesSummary, Error> {
+        let mut req = Request::new("GET", "/v1/payments/summary");
+        if let Some(v) = input.query.from {
+            req.query("from", v);
+        }
+        if let Some(v) = input.query.to {
+            req.query("to", v);
+        }
+        self.c.execute(req, &opts).await
+    }
+}
+
 /// The path parameters of `payments_get`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct PaymentsGetPath {
@@ -811,6 +1242,19 @@ impl PaymentsService {
     ) -> Result<Payment, Error> {
         let mut req = Request::new("GET", "/v1/payments/{paymentId}");
         req.path_param("paymentId", input.path.payment_id);
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl PayoutsService {
+    /// GET /v1/payouts (scope account:admin): Read what the business is owed and its latest payouts
+    pub async fn status(&self) -> Result<PayoutStatus, Error> {
+        self.status_with(CallOptions::default()).await
+    }
+
+    /// Like [`status`](Self::status), with call options (idempotency key, `If-Match`, channel).
+    pub async fn status_with(&self, opts: CallOptions) -> Result<PayoutStatus, Error> {
+        let req = Request::new("GET", "/v1/payouts");
         self.c.execute(req, &opts).await
     }
 }
@@ -1034,6 +1478,180 @@ impl ProductsService {
     ) -> Result<PresignDeliverableResponse, Error> {
         let mut req = Request::new("POST", "/v1/products/{productId}/deliverable/upload");
         req.path_param("productId", input.path.product_id);
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl ReceivingService {
+    /// GET /v1/receiving (scope account:admin): Read where the business registration stands
+    pub async fn status(&self) -> Result<ReceivingStatus, Error> {
+        self.status_with(CallOptions::default()).await
+    }
+
+    /// Like [`status`](Self::status), with call options (idempotency key, `If-Match`, channel).
+    pub async fn status_with(&self, opts: CallOptions) -> Result<ReceivingStatus, Error> {
+        let req = Request::new("GET", "/v1/receiving");
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl SitesService {
+    /// GET /v1/sites (scope billing:read): List the sites of the business
+    pub async fn list(&self) -> Result<SitesListResponse, Error> {
+        self.list_with(CallOptions::default()).await
+    }
+
+    /// Like [`list`](Self::list), with call options (idempotency key, `If-Match`, channel).
+    pub async fn list_with(&self, opts: CallOptions) -> Result<SitesListResponse, Error> {
+        let req = Request::new("GET", "/v1/sites");
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The parameters of `sites_deploy`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesDeployInput {
+    pub body: SitesDeployRequest,
+}
+
+impl SitesService {
+    /// POST /v1/sites (scope billing:write): Publish a static site from files
+    pub async fn deploy(&self, input: SitesDeployInput) -> Result<SitesDeployResponse, Error> {
+        self.deploy_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`deploy`](Self::deploy), with call options (idempotency key, `If-Match`, channel).
+    pub async fn deploy_with(
+        &self,
+        input: SitesDeployInput,
+        opts: CallOptions,
+    ) -> Result<SitesDeployResponse, Error> {
+        let mut req = Request::new("POST", "/v1/sites");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The parameters of `sites_deploy_template`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesDeployTemplateInput {
+    pub body: SitesDeployTemplateRequest,
+}
+
+impl SitesService {
+    /// POST /v1/sites/from-template (scope billing:write): Publish a site from a template
+    pub async fn deploy_template(
+        &self,
+        input: SitesDeployTemplateInput,
+    ) -> Result<SitesDeployTemplateResponse, Error> {
+        self.deploy_template_with(input, CallOptions::default())
+            .await
+    }
+
+    /// Like [`deploy_template`](Self::deploy_template), with call options (idempotency key, `If-Match`, channel).
+    pub async fn deploy_template_with(
+        &self,
+        input: SitesDeployTemplateInput,
+        opts: CallOptions,
+    ) -> Result<SitesDeployTemplateResponse, Error> {
+        let mut req = Request::new("POST", "/v1/sites/from-template");
+        req.json_body(&input.body)?;
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl SitesService {
+    /// GET /v1/sites/rules (scope billing:read): Read Infi's rules for a site
+    pub async fn rules(&self) -> Result<SitesRulesResponse, Error> {
+        self.rules_with(CallOptions::default()).await
+    }
+
+    /// Like [`rules`](Self::rules), with call options (idempotency key, `If-Match`, channel).
+    pub async fn rules_with(&self, opts: CallOptions) -> Result<SitesRulesResponse, Error> {
+        let req = Request::new("GET", "/v1/sites/rules");
+        self.c.execute(req, &opts).await
+    }
+}
+
+impl SitesService {
+    /// GET /v1/sites/templates (scope billing:read): List the site templates
+    pub async fn templates(&self) -> Result<SitesTemplatesResponse, Error> {
+        self.templates_with(CallOptions::default()).await
+    }
+
+    /// Like [`templates`](Self::templates), with call options (idempotency key, `If-Match`, channel).
+    pub async fn templates_with(&self, opts: CallOptions) -> Result<SitesTemplatesResponse, Error> {
+        let req = Request::new("GET", "/v1/sites/templates");
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `sites_get_content`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesGetContentPath {
+    /// `site`
+    pub site: String,
+}
+
+/// The parameters of `sites_get_content`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesGetContentInput {
+    pub path: SitesGetContentPath,
+}
+
+impl SitesService {
+    /// GET /v1/sites/{site}/content (scope billing:read): Read a site's page and its schema
+    pub async fn get_content(
+        &self,
+        input: SitesGetContentInput,
+    ) -> Result<SitesGetContentResponse, Error> {
+        self.get_content_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`get_content`](Self::get_content), with call options (idempotency key, `If-Match`, channel).
+    pub async fn get_content_with(
+        &self,
+        input: SitesGetContentInput,
+        opts: CallOptions,
+    ) -> Result<SitesGetContentResponse, Error> {
+        let mut req = Request::new("GET", "/v1/sites/{site}/content");
+        req.path_param("site", input.path.site);
+        self.c.execute(req, &opts).await
+    }
+}
+
+/// The path parameters of `sites_set_content`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesSetContentPath {
+    /// `site`
+    pub site: String,
+}
+
+/// The parameters of `sites_set_content`.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SitesSetContentInput {
+    pub path: SitesSetContentPath,
+    pub body: SitesSetContentRequest,
+}
+
+impl SitesService {
+    /// PUT /v1/sites/{site}/content (scope billing:write): Replace a template site's page
+    pub async fn set_content(
+        &self,
+        input: SitesSetContentInput,
+    ) -> Result<SitesSetContentResponse, Error> {
+        self.set_content_with(input, CallOptions::default()).await
+    }
+
+    /// Like [`set_content`](Self::set_content), with call options (idempotency key, `If-Match`, channel).
+    pub async fn set_content_with(
+        &self,
+        input: SitesSetContentInput,
+        opts: CallOptions,
+    ) -> Result<SitesSetContentResponse, Error> {
+        let mut req = Request::new("PUT", "/v1/sites/{site}/content");
+        req.path_param("site", input.path.site);
         req.json_body(&input.body)?;
         self.c.execute(req, &opts).await
     }
@@ -1349,6 +1967,94 @@ pub struct Operation {
 /// The operations of the contract.
 pub const OPERATIONS: &[Operation] = &[
     Operation {
+        operation_id: "affiliates_list_programs",
+        tag: "affiliates",
+        method: "list_programs",
+        http_method: "GET",
+        path: "/v1/affiliate-programs",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_list_earned_commissions",
+        tag: "affiliates",
+        method: "list_earned_commissions",
+        http_method: "GET",
+        path: "/v1/affiliate-programs/commissions",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_apply",
+        tag: "affiliates",
+        method: "apply",
+        http_method: "POST",
+        path: "/v1/affiliate-programs/{slug}/apply",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "affiliates_list",
+        tag: "affiliates",
+        method: "list",
+        http_method: "GET",
+        path: "/v1/affiliates",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_list_commissions",
+        tag: "affiliates",
+        method: "list_commissions",
+        http_method: "GET",
+        path: "/v1/affiliates/commissions",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_get_program",
+        tag: "affiliates",
+        method: "get_program",
+        http_method: "GET",
+        path: "/v1/affiliates/program",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_set_program",
+        tag: "affiliates",
+        method: "set_program",
+        http_method: "PUT",
+        path: "/v1/affiliates/program",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "affiliates_get",
+        tag: "affiliates",
+        method: "get",
+        http_method: "GET",
+        path: "/v1/affiliates/{affiliateId}",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "affiliates_set_commission",
+        tag: "affiliates",
+        method: "set_commission",
+        http_method: "PUT",
+        path: "/v1/affiliates/{affiliateId}/commission",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "affiliates_decide",
+        tag: "affiliates",
+        method: "decide",
+        http_method: "POST",
+        path: "/v1/affiliates/{affiliateId}/decision",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "catalog_read",
+        tag: "catalog",
+        method: "read",
+        http_method: "GET",
+        path: "/v1/catalog",
+        scope: "config:read",
+    },
+    Operation {
         operation_id: "checkouts_create",
         tag: "checkouts",
         method: "create",
@@ -1429,6 +2135,14 @@ pub const OPERATIONS: &[Operation] = &[
         scope: "customers:write",
     },
     Operation {
+        operation_id: "customers_create_lead",
+        tag: "customers",
+        method: "create_lead",
+        http_method: "POST",
+        path: "/v1/customers/leads",
+        scope: "customers:write",
+    },
+    Operation {
         operation_id: "customers_get",
         tag: "customers",
         method: "get",
@@ -1477,6 +2191,14 @@ pub const OPERATIONS: &[Operation] = &[
         scope: "licenses:write",
     },
     Operation {
+        operation_id: "links_create",
+        tag: "links",
+        method: "create",
+        http_method: "POST",
+        path: "/v1/links",
+        scope: "links:write",
+    },
+    Operation {
         operation_id: "links_get_draft",
         tag: "links",
         method: "get_draft",
@@ -1509,12 +2231,28 @@ pub const OPERATIONS: &[Operation] = &[
         scope: "payments:read",
     },
     Operation {
+        operation_id: "payments_summarize",
+        tag: "payments",
+        method: "summarize",
+        http_method: "GET",
+        path: "/v1/payments/summary",
+        scope: "payments:read",
+    },
+    Operation {
         operation_id: "payments_get",
         tag: "payments",
         method: "get",
         http_method: "GET",
         path: "/v1/payments/{paymentId}",
         scope: "payments:read",
+    },
+    Operation {
+        operation_id: "payouts_status",
+        tag: "payouts",
+        method: "status",
+        http_method: "GET",
+        path: "/v1/payouts",
+        scope: "account:admin",
     },
     Operation {
         operation_id: "products_get_draft",
@@ -1563,6 +2301,70 @@ pub const OPERATIONS: &[Operation] = &[
         http_method: "POST",
         path: "/v1/products/{productId}/deliverable/upload",
         scope: "products:write",
+    },
+    Operation {
+        operation_id: "receiving_status",
+        tag: "receiving",
+        method: "status",
+        http_method: "GET",
+        path: "/v1/receiving",
+        scope: "account:admin",
+    },
+    Operation {
+        operation_id: "sites_list",
+        tag: "sites",
+        method: "list",
+        http_method: "GET",
+        path: "/v1/sites",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "sites_deploy",
+        tag: "sites",
+        method: "deploy",
+        http_method: "POST",
+        path: "/v1/sites",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "sites_deploy_template",
+        tag: "sites",
+        method: "deploy_template",
+        http_method: "POST",
+        path: "/v1/sites/from-template",
+        scope: "billing:write",
+    },
+    Operation {
+        operation_id: "sites_rules",
+        tag: "sites",
+        method: "rules",
+        http_method: "GET",
+        path: "/v1/sites/rules",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "sites_templates",
+        tag: "sites",
+        method: "templates",
+        http_method: "GET",
+        path: "/v1/sites/templates",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "sites_get_content",
+        tag: "sites",
+        method: "get_content",
+        http_method: "GET",
+        path: "/v1/sites/{site}/content",
+        scope: "billing:read",
+    },
+    Operation {
+        operation_id: "sites_set_content",
+        tag: "sites",
+        method: "set_content",
+        http_method: "PUT",
+        path: "/v1/sites/{site}/content",
+        scope: "billing:write",
     },
     Operation {
         operation_id: "subscriptions_list",

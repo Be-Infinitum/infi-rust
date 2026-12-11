@@ -27,12 +27,22 @@ tags:
   - name: checkouts
     description: Public API (facade) checkout per buyer, the invoice of a product with its hosted pay page.
   - name: subscriptions
-    description: Public API (facade) subscriptions, read and changed by the merchant's server (preview subscriptions_api).
+    description: Public API (facade) subscriptions, read and changed by the merchant's server.
   - name: webhooks
     description: Public API (facade) webhook endpoints, subscribed in one call.
+  - name: sites
+    description: Public API (facade) static websites of the business, published from files or a template.
+  - name: affiliates
+    description: Public API (facade) affiliate program of the business and the programs it promotes, with their commissions.
+  - name: catalog
+    description: Public API (facade) catalog read, the products with their price options and the payment links.
+  - name: payouts
+    description: Public API (facade) payout status, what the business is owed and its latest payouts.
+  - name: receiving
+    description: Public API (facade) business registration status, which opens live sales and payouts.
   - name: licenses
     description: >
-      The license API a merchant's app calls (ADR 0078), shaped like Lemon Squeezy's: activate, validate and deactivate a license key. Form-encoded or JSON bodies, snake_case fields. Accepts a publishable key (`pk_`, scope `licenses:write`) so it can ship inside a desktop app; only an `sk_` gets the buyer's name and e-mail back. No Idempotency-Key. In preview (ADR 0077).
+      The license API a merchant's app calls (ADR 0078), shaped like Lemon Squeezy's: activate, validate and deactivate a license key. Form-encoded or JSON bodies, snake_case fields. Accepts a publishable key (`pk_`, scope `licenses:write`) so it can ship inside a desktop app; only an `sk_` gets the buyer's name and e-mail back. No Idempotency-Key.
 
 paths:
   /v1/payments:
@@ -93,6 +103,585 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/payments/summary:
+    get:
+      tags: [payments]
+      summary: Sum up sales in a period
+      operationId: payments_summarize
+      x-infi-facade: true
+      x-infi-scope: payments:read
+      description: >
+        Per currency: how many sales, what buyers paid, the tax inside it, Infi's fee, the net (`held` is the part waiting for something before it accrues) and what was refunded. `from` and `to` are UTC dates (`YYYY-MM-DD`), `to` excluded. Without them it is the last 30 days; at most 366 days. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          required: false
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The sales of the period, per currency
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SalesSummary"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/catalog:
+    get:
+      tags: [catalog]
+      summary: Read the catalog
+      operationId: catalog_read
+      x-infi-facade: true
+      x-infi-scope: config:read
+      description: >
+        The business's products with their price options (the first 100; `productsHasMore` says when there are more) and its payment links. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The catalog as it stands
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CatalogRead"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/payouts:
+    get:
+      tags: [payouts]
+      summary: Read what the business is owed and its latest payouts
+      operationId: payouts_status
+      x-infi-facade: true
+      x-infi-scope: account:admin
+      description: >
+        Per currency: available, pending, review, held, processing, paid, reserve and receivable, with the latest payouts. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: Balances per currency and the latest payouts
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PayoutStatus"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/receiving:
+    get:
+      tags: [receiving]
+      summary: Read where the business registration stands
+      operationId: receiving_status
+      x-infi-facade: true
+      x-infi-scope: account:admin
+      description: >
+        Live sales and payouts open when Infi approves the registration. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The registration status
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ReceivingStatus"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/links:
+    post:
+      tags: [links]
+      summary: Create a reusable checkout link for a product
+      operationId: links_create
+      x-infi-facade: true
+      x-infi-scope: links:write
+      description: >
+        A link anyone holding it can buy through: pinned to a published version (`productVersionId`), following a price option (`optionId`), or on the default version. Never both a version and an option. For one known buyer use `checkouts_create`. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [productId]
+              properties:
+                productId: {$ref: "#/components/schemas/ProductId"}
+                productVersionId: {type: string, format: uuid}
+                optionId: {type: string, format: uuid}
+                successUrl: {type: [string, "null"]}
+                cancelUrl: {type: [string, "null"]}
+      responses:
+        "201":
+          description: The link
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PaymentLinkCreated"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/customers/leads:
+    post:
+      tags: [customers]
+      summary: Create a customer without a product
+      operationId: customers_create_lead
+      x-infi-facade: true
+      x-infi-scope: customers:write
+      description: >
+        A customer with no purchase, invoice or enrollment: a lead. The same `externalId` is the same customer. To enroll a customer on a product use `customers_create`. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [externalId]
+              properties:
+                externalId: {type: string, minLength: 1}
+                name: {type: [string, "null"]}
+                email: {type: [string, "null"]}
+                phone: {type: [string, "null"]}
+                country: {type: [string, "null"]}
+      responses:
+        "201":
+          description: The customer
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Customer"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates/program:
+    get:
+      tags: [affiliates]
+      summary: Read the affiliate program
+      operationId: affiliates_get_program
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        Whether the program is open, the default commission, the per-product rates, the cookie window, auto or manual approval and whether renewals earn. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The program
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AffiliateProgram"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    put:
+      tags: [affiliates]
+      summary: Replace the affiliate program
+      operationId: affiliates_set_program
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        `enabled` opens it: other Infi businesses may apply and `?aff=` links count. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/AffiliateProgram"}
+      responses:
+        "200":
+          description: The program as stored
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AffiliateProgram"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates:
+    get:
+      tags: [affiliates]
+      summary: List affiliates
+      operationId: affiliates_list
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        Newest first, with code, status, rate, clicks and referred sales, and how many are in each status. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - {name: status, in: query, schema: {$ref: "#/components/schemas/AffiliateStatus"}}
+      responses:
+        "200":
+          description: The affiliates
+          content:
+            application/json:
+              schema: {type: object, required: [affiliates, counts], properties: {affiliates: {type: array, items: {$ref: "#/components/schemas/StoreAffiliate"}}, counts: {type: object, additionalProperties: {type: integer}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates/commissions:
+    get:
+      tags: [affiliates]
+      summary: List what sales paid affiliates
+      operationId: affiliates_list_commissions
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        One row per sale, newest first, with totals per currency. `affiliateId` narrows it to one affiliate. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - {name: affiliateId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          description: The commissions
+          content:
+            application/json:
+              schema: {type: object, required: [commissions, totals], properties: {commissions: {type: array, items: {$ref: "#/components/schemas/AffiliateCommissionLine"}}, totals: {type: array, items: {$ref: "#/components/schemas/AffiliateCommissionTotal"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates/{affiliateId}:
+    parameters:
+      - name: affiliateId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    get:
+      tags: [affiliates]
+      summary: Get an affiliate
+      operationId: affiliates_get
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        One affiliate of the business and the paid orders their links brought, latest first. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The affiliate
+          content:
+            application/json:
+              schema: {allOf: [{$ref: "#/components/schemas/StoreAffiliate"}, {type: object, required: [referrals], properties: {referrals: {type: array, items: {$ref: "#/components/schemas/AffiliateReferral"}}}}]}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates/{affiliateId}/decision:
+    parameters:
+      - name: affiliateId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    post:
+      tags: [affiliates]
+      summary: Decide on an affiliate
+      operationId: affiliates_decide
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        `approve` makes a pending, rejected or disabled affiliate active; `reject` refuses a pending application; `disable` stops an active one earning. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [action], properties: {action: {type: string, enum: [approve, reject, disable]}}}
+      responses:
+        "200":
+          description: The affiliate
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StoreAffiliate"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliates/{affiliateId}/commission:
+    parameters:
+      - name: affiliateId
+        in: path
+        required: true
+        schema: {type: string, format: uuid}
+    put:
+      tags: [affiliates]
+      summary: Set an affiliate's own rate
+      operationId: affiliates_set_commission
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        Gives one affiliate their own rate instead of the program's, or `null` to return them to the program's. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [commission], properties: {commission: {oneOf: [{$ref: "#/components/schemas/AffiliateCommission"}, {type: "null"}]}}}
+      responses:
+        "200":
+          description: The affiliate
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/StoreAffiliate"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliate-programs:
+    get:
+      tags: [affiliates]
+      summary: List the programs this business promotes
+      operationId: affiliates_list_programs
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        The other businesses' programs this business joined as an affiliate, with its links to share. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The memberships
+          content:
+            application/json:
+              schema: {type: object, required: [programs], properties: {programs: {type: array, items: {$ref: "#/components/schemas/AffiliateMembership"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliate-programs/commissions:
+    get:
+      tags: [affiliates]
+      summary: List commissions earned as an affiliate
+      operationId: affiliates_list_earned_commissions
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        Newest first, with totals per currency. They are paid in this business's own payouts. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The commissions
+          content:
+            application/json:
+              schema: {type: object, required: [commissions, totals], properties: {commissions: {type: array, items: {$ref: "#/components/schemas/AffiliateCommissionLine"}}, totals: {type: array, items: {$ref: "#/components/schemas/AffiliateCommissionTotal"}}}}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/affiliate-programs/{slug}/apply:
+    parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      tags: [affiliates]
+      summary: Apply to another business's affiliate program
+      operationId: affiliates_apply
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        By the store slug. With auto approval the business is active at once and gets its links; with manual approval it waits for the store. Applying again returns the same membership. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The membership
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AffiliateMembership"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/sites:
+    get:
+      tags: [sites]
+      summary: List the sites of the business
+      operationId: sites_list
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        Name, address, whether each is live and its last deploy. An empty list when there is none yet. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    post:
+      tags: [sites]
+      summary: Publish a static site from files
+      operationId: sites_deploy
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        Replaces the previous version of the site. `site` is its name and subdomain, chosen on the first deploy; up to 10 sites per business. Read `sites_rules` first: files that break them are refused. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [site, files], additionalProperties: false, properties: {site: {type: string, minLength: 1, maxLength: 63, pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}, files: {type: array, minItems: 1, maxItems: 100, items: {type: object, required: [path, content], additionalProperties: false, properties: {path: {type: string, minLength: 1, maxLength: 200}, content: {type: string}, encoding: {type: string, enum: [utf8, base64]}}}}, spa: {type: boolean}}}
+      responses:
+        "201":
+          description: The deploy; 202 while it is still uploading
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/sites/rules:
+    get:
+      tags: [sites]
+      summary: Read Infi's rules for a site
+      operationId: sites_rules
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        What a site may hold. Read it before `sites_deploy`. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/sites/templates:
+    get:
+      tags: [sites]
+      summary: List the site templates
+      operationId: sites_templates
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        Each template is a finished site that sells the products of the business through infi.js. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/sites/from-template:
+    post:
+      tags: [sites]
+      summary: Publish a site from a template
+      operationId: sites_deploy_template
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        Publishes a template already selling the products of the business. On an existing site it replaces everything there. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [site, template], additionalProperties: false, properties: {site: {type: string, minLength: 1, maxLength: 63, pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}, template: {type: string, minLength: 1, maxLength: 40}, page: {type: object, required: [theme, sections], properties: {theme: {type: object}, sections: {type: array, maxItems: 20, items: {type: object, required: [type], properties: {type: {type: string}}}}}}}}
+      responses:
+        "201":
+          description: The deploy; 202 while it is still uploading
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+  /v1/sites/{site}/content:
+    parameters:
+      - name: site
+        in: path
+        required: true
+        schema: {type: string, minLength: 1, maxLength: 63}
+    get:
+      tags: [sites]
+      summary: Read a site's page and its schema
+      operationId: sites_get_content
+      x-infi-facade: true
+      x-infi-scope: billing:read
+      description: >
+        The template, the page schema (theme fields and every section type) and the page. A site with files of its own has no page. Behind the `v1_mcp_parity` preview.
+
+      responses:
+        "200":
+          description: The answer
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
+        "429": {$ref: "#/components/responses/RateLimited"}
+    put:
+      tags: [sites]
+      summary: Replace a template site's page
+      operationId: sites_set_content
+      x-infi-facade: true
+      x-infi-scope: billing:write
+      description: >
+        Send the whole page: a section left out is gone. Publishes the site again. Behind the `v1_mcp_parity` preview.
+
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [page], additionalProperties: false, properties: {page: {type: object, required: [theme, sections], properties: {theme: {type: object}, sections: {type: array, maxItems: 20, items: {type: object, required: [type], properties: {type: {type: string}}}}}}}}
+      responses:
+        "201":
+          description: The deploy; 202 while it is still uploading
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "422": {$ref: "#/components/responses/ValidationFailed"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /v1/usage:
     get:
@@ -678,7 +1267,7 @@ paths:
       x-infi-facade: true
       x-infi-scope: subscriptions:read
       description: >
-        The account's subscriptions, newest first, each with its payer, price option, amount and the period in course. Waits behind the `subscriptions_api` preview: an account without it answers 404 `subscriptions_api_not_available`.
+        The account's subscriptions, newest first, each with its payer, price option, amount and the period in course.
 
       parameters:
         - name: status
@@ -1371,6 +1960,11 @@ components:
       schema: {type: string, format: uuid}
       description: Stored payment method UUID (payment_instruments.id).
   responses:
+    PaymentRequestOne:
+      description: The payment request
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/PaymentRequest"}
     AffiliateCommissionList:
       description: Commissions and their totals per currency
       content:
@@ -2330,9 +2924,9 @@ components:
         withdrawalWaiver: {$ref: "#/components/schemas/WithdrawalWaiver"}
         unavailableReason:
           type: string
-          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle, usage_not_sold_by_link]
+          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle]
           description: >
-            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).
+            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).
 
         acceptsPayments:
           type: boolean
@@ -2364,6 +2958,11 @@ components:
           $ref: "#/components/schemas/CryptoInstructions"
           description: >
             The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.
+
+        moonpay:
+          $ref: "#/components/schemas/MoonPayCheckout"
+          description: >
+            The invoice's open MoonPay charge, so a reloaded page mounts the same widget. Absent when there is none.
 
     InvoicePurchase:
       description: Country and quote state for this purchase, independent of the customer profile.
@@ -3012,7 +3611,7 @@ components:
         commitmentAmount:
           type: [string, "null"]
           description: >
-            The least a usage or subscription option bills per period (#432), behind the `minimum_commitment` preview (403 `minimum_commitment_unavailable` without it). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and "" or "0" removes it.
+            The least a usage or subscription option bills per period (#432). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and "" or "0" removes it.
 
     PriceOptionList:
       type: object
@@ -3284,7 +3883,7 @@ components:
           type: [string, "null"]
           format: date-time
           description: >
-            Credit only, behind the `expiring_credits` preview (#432; 403 `expiring_credits_unavailable` without it). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.
+            Credit only (#432). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.
 
     ExpiringCredit:
       type: object
@@ -3541,7 +4140,7 @@ components:
       type: object
       required: [enabled]
       description: >
-        Cart recovery (preview cart_recovery; docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.
+        Cart recovery (docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.
 
       properties:
         enabled: {type: boolean}
@@ -3630,7 +4229,7 @@ components:
           maxItems: 10
           items: {type: string, format: uuid}
           description: >
-            Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version. In preview (`multi_product_links`); 404 `link_choices_unavailable` otherwise.
+            Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version.
 
     InlineProductSpec:
       type: object
@@ -3926,7 +4525,7 @@ components:
         dimensions:
           allOf: [{$ref: "#/components/schemas/PriceDimensions"}]
           description: >
-            Splits the price by an event property. 403 `usage_dimensions_unavailable` until the Account has the `usage_dimensions` preview; 422 on `dimensions` when the split cannot be rated.
+            Splits the price by an event property. 422 on `dimensions` when the split cannot be rated.
 
         currency:
           type: string
@@ -3946,7 +4545,7 @@ components:
       type: object
       required: [key, values]
       description: >
-        Rates each value of one event metadata property on its own, e.g. tokens priced per AI model (preview `usage_dimensions`). Each listed value is rated alone, with its own tiers, and bills its own invoice line ("Tokens · gpt-4o"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line ("Tokens · other"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is "1", never "1.0").
+        Rates each value of one event metadata property on its own, e.g. tokens priced per AI model. Each listed value is rated alone, with its own tiers, and bills its own invoice line ("Tokens · gpt-4o"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line ("Tokens · other"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is "1", never "1.0").
 
       properties:
         key:
@@ -4070,6 +4669,79 @@ components:
         metadata: {type: object, additionalProperties: true}
         creditAlertSent: {type: boolean}
         createdAt: {type: string, format: date-time}
+    SalesSummary:
+      type: object
+      required: [from, to, currencies]
+      properties:
+        from: {type: string, format: date-time}
+        to: {type: string, format: date-time}
+        currencies:
+          type: array
+          items:
+            type: object
+            required: [currency, sales, charged, tax, infiFee, net, held, refunds, refunded]
+            properties:
+              currency: {type: string}
+              sales: {type: integer}
+              charged: {type: string, description: What buyers paid, tax included.: null}
+              tax: {type: string}
+              infiFee: {type: string}
+              net: {type: string}
+              held: {type: string, description: The part of the net waiting for something before it accrues.}
+              refunds: {type: integer}
+              refunded: {type: string}
+    CatalogRead:
+      type: object
+      required: [products, productsHasMore, links]
+      properties:
+        products:
+          type: array
+          items: {type: object, additionalProperties: true}
+        productsHasMore: {type: boolean}
+        links:
+          type: array
+          items: {type: object, additionalProperties: true}
+    PayoutStatus:
+      type: object
+      required: [balances, asOf, payouts]
+      properties:
+        balances:
+          type: array
+          items:
+            type: object
+            required: [currency, available, pending, review, held, processing, paid, reserve, receivable]
+            properties:
+              currency: {type: string}
+              available: {type: string}
+              pending: {type: string}
+              review: {type: string}
+              held: {type: string}
+              processing: {type: string}
+              paid: {type: string}
+              reserve: {type: string}
+              receivable: {type: string}
+              releasable: {type: string}
+        asOf: {type: string, format: date-time}
+        payouts:
+          type: array
+          items: {type: object, additionalProperties: true}
+    ReceivingStatus:
+      type: object
+      required: [registration, registered]
+      properties:
+        registration: {type: string, enum: [draft, kyc_pending, submitted, rejected, approved]}
+        registered: {type: boolean}
+    PaymentLinkCreated:
+      type: object
+      required: [id, productId, token, active, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        productId: {$ref: "#/components/schemas/ProductId"}
+        token: {type: string}
+        active: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        url: {type: string, description: The address to share.}
+      additionalProperties: true
     PaymentList:
       type: object
       required: [data, nextCursor]
@@ -4644,6 +5316,7 @@ components:
         - $ref: "#/components/schemas/PublicStripeElementsPaymentOption"
         - $ref: "#/components/schemas/PublicBankTransferPaymentOption"
         - $ref: "#/components/schemas/PublicCryptoPaymentOption"
+        - $ref: "#/components/schemas/PublicMoonPayPaymentOption"
     PublicStripeElementsPaymentOption:
       type: object
       additionalProperties: false
@@ -4659,7 +5332,7 @@ components:
       type: object
       additionalProperties: false
       description: >
-        A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), behind the `cycle` preview, on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
+        A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
 
       required: [method, provider, flow]
       properties:
@@ -4670,13 +5343,35 @@ components:
       type: object
       additionalProperties: false
       description: >
-        USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), behind the `crypto_payments` preview, on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
+        USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
 
       required: [method, provider, flow]
       properties:
         method: {type: string, const: crypto}
         provider: {type: string, const: infi_crypto}
         flow: {type: string, const: crypto_transfer}
+    PublicMoonPayPaymentOption:
+      type: object
+      additionalProperties: false
+      description: >
+        A card or any token through MoonPay Commerce into BEINFI LTD's MoonPay wallet (moonpay-payment.md), on a one-off Order in USD. The charge answers with `moonpay`: the token MoonPay's checkout widget mounts on.
+
+      required: [method, provider, flow]
+      properties:
+        method: {type: string, const: moonpay}
+        provider: {type: string, const: moonpay_commerce}
+        flow: {type: string, const: moonpay_checkout}
+    MoonPayCheckout:
+      type: object
+      additionalProperties: false
+      description: >
+        A MoonPay Commerce charge for the Order's total. The page mounts MoonPay's widget on `chargeToken`; only MoonPay's webhook, read back by Infi, confirms the payment. Valid until `expiresAt`.
+
+      required: [paymentId, chargeToken, expiresAt]
+      properties:
+        paymentId: {type: string}
+        chargeToken: {type: string}
+        expiresAt: {type: string, format: date-time}
     CryptoInstructions:
       type: object
       additionalProperties: false
@@ -4785,7 +5480,7 @@ components:
         invoiceId: {$ref: '#/components/schemas/InvoiceId'}
         provider: {type: string, example: infi_stripe_uk}
         providerId: {type: [string, "null"]}
-        method: {type: string, enum: [pix, card, bank_transfer, crypto]}
+        method: {type: string, enum: [pix, card, bank_transfer, crypto, moonpay]}
         amount: {type: string}
         currency: {type: string}
         status:
@@ -4874,11 +5569,14 @@ components:
       type: object
       required: [version, text]
       description: >
-        Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.
+        Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
 
       properties:
         version: {type: string, example: wd-v1}
         text: {type: string}
+        summary:
+          type: string
+          description: The short line beside the box (wd-v2 only).
     CheckoutMandate:
       type: object
       required: [version, text]
@@ -5085,9 +5783,9 @@ components:
         personal: {$ref: "#/components/schemas/PersonalLinkView"}
         unavailableReason:
           type: string
-          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle, usage_not_sold_by_link]
+          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle]
           description: >
-            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).
+            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).
 
         acceptsPayments:
           type: boolean
@@ -5242,7 +5940,10 @@ components:
       properties:
         crypto:
           $ref: "#/components/schemas/CryptoInstructions"
-          description: The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount.
+          description: The Order's open crypto attempt, so a buyer who resumes the session sees the same address and exact amount.
+        moonpay:
+          $ref: "#/components/schemas/MoonPayCheckout"
+          description: The Order's open MoonPay charge, so a buyer who resumes the session mounts the same widget.
         buyerCountry:
           type: string
           description: The stored country; a resumed materialized purchase preserves its original value.
@@ -5267,9 +5968,9 @@ components:
         personal: {$ref: "#/components/schemas/PersonalLinkView"}
         unavailableReason:
           type: string
-          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle, usage_not_sold_by_link]
+          enum: [product_not_available, buyer_country_required, buyer_country_sanctioned, supplier_country_required, collection_unavailable, country_mismatch, invoice_not_payable, usage_needs_billing_cycle]
           description: >
-            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).
+            Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).
 
         acceptsPayments:
           type: boolean
@@ -5335,7 +6036,7 @@ components:
         `method` is validated server-side and answers **422** (not 400) when missing, outside the enum, or not offered in the checkout's `paymentOptions`. The current UK integration offers only `card`. A request for `pix` is refused rather than converted to card, before creating an Order, updating payer tax ID, or preparing a payment.
 
       properties:
-        method: {type: string, enum: [pix, card, bank_transfer, crypto]}
+        method: {type: string, enum: [pix, card, bank_transfer, crypto, moonpay]}
         postalCode:
           type: string
           description: >
@@ -5350,6 +6051,11 @@ components:
           type: string
           description: >
             The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.
+
+        rememberToken:
+          type: string
+          description: >
+            The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.
 
         surface:
           type: string
@@ -5759,6 +6465,581 @@ components:
           type: [string, "null"]
           format: date-time
           description: When that condition ends.
+    AccountWalletName:
+      type: object
+      required: [family, address, name]
+      properties:
+        family: {type: string, enum: [evm, solana, tron, bitcoin]}
+        address: {type: string, description: "As the family spells it: EVM lowercased"}
+        name: {type: string, minLength: 1, maxLength: 32}
+    AccountWalletNames:
+      type: object
+      required: [names]
+      properties:
+        names:
+          type: array
+          items: {$ref: "#/components/schemas/AccountWalletName"}
+    AccountWallet:
+      type: object
+      required: [linkedAt, origin, holder, addresses]
+      properties:
+        linkedAt: {type: string, format: date-time}
+        origin: {type: string, enum: [created, imported], description: "The EVM wallet's origin"}
+        holder:
+          type: [string, "null"]
+          enum: [personal, business, null]
+          description: >
+            Whether the Account is a person (CPF) or a business (CNPJ), read from its payout identity; null for a foreign tax id or no identity.
+
+        addresses:
+          type: array
+          items:
+            type: object
+            required: [family, address, networks, origin, privyWalletId]
+            properties:
+              family: {type: string, enum: [evm, solana, tron, bitcoin]}
+              address: {type: string}
+              origin: {type: string, enum: [created, imported]}
+              networks:
+                type: array
+                items: {type: string}
+              privyWalletId:
+                type: [string, "null"]
+                description: >
+                  The Privy wallet id of this address, which the browser needs to ask Privy to pay a send's network fee in the stablecoin. Null for a wallet linked before it was stored and not read since.
+
+    AccountWalletScreening:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [clear, blocked]}
+    AccountWalletInvestMarket:
+      type: object
+      required: [id, kind, network, symbol, price, sizeDecimals, maxLeverage, isolatedOnly, feeTenthsBps, minOrderUsd]
+      properties:
+        id: {type: string, example: "perp:BTC", description: "perp:BTC (main dex), xyz:TSLA (a HIP-3 dex), spot:HYPE, or stock:<address> (a Stock Token, by its contract address)"}
+        kind: {type: string, enum: [perp, hip3, spot, stock]}
+        network: {type: string, enum: [hyperliquid, robinhood], description: "Where the market trades: Hyperliquid, or Robinhood Chain for a Stock Token"}
+        symbol: {type: string, example: BTC}
+        name: {type: string, example: Apple, description: "A Stock Token's company or fund"}
+        address: {type: string, description: "A Stock Token's contract on Robinhood Chain (lower case)"}
+        dex: {type: string, description: "Present on a HIP-3 market"}
+        price: {type: string, description: "Mid price, decimal text in dollars. A Stock Token's is one share: LI.FI's price of the raw token divided by its ScaledUI multiplier"}
+        sizeDecimals: {type: integer, description: "Most places an order size may have"}
+        maxLeverage: {type: integer, description: "The market's maximum under PULSE_HYPERLIQUID_MAX_LEVERAGE; 1 on spot"}
+        isolatedOnly: {type: boolean}
+        feeTenthsBps: {type: integer, description: "Infi's builder fee on an order here, in tenths of a basis point (50 is 0.05%)"}
+        minOrderUsd: {type: string}
+        prevDayPrice: {type: string, description: "Price 24 hours ago, decimal text in dollars. Absent when Hyperliquid gave none"}
+        dayVolumeUsd: {type: string, description: "Volume of the last 24 hours, in dollars"}
+        fundingRate: {type: string, description: "Hourly funding rate as a fraction (0.0000125 is 0.00125% an hour). Perpetuals only"}
+    AccountWalletStockAccount:
+      type: object
+      required: [address, usdg, eth, holdings]
+      properties:
+        address: {type: string}
+        usdg: {type: string, description: "USDG on Robinhood Chain, in dollars"}
+        eth: {type: string, description: "ETH on Robinhood Chain: the network fee"}
+        holdings:
+          type: array
+          items:
+            type: object
+            required: [market, symbol, shares, price, valueUsd]
+            properties:
+              market: {type: string, example: "stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9"}
+              symbol: {type: string, example: AAPL}
+              shares: {type: string, description: "Shares, the ScaledUI multiplier applied"}
+              price: {type: string, description: "Dollars per share"}
+              valueUsd: {type: string}
+    AccountWalletStockIntent:
+      type: object
+      additionalProperties: false
+      required: [market, side]
+      properties:
+        market: {type: string, example: "stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9"}
+        side: {type: string, enum: [buy, sell]}
+        amount: {type: string, description: "buy: USDG to spend (at most 6 decimals, at least 1); sell: shares"}
+        all: {type: boolean, description: "sell: the whole balance (the raw balance, so nothing is left behind)"}
+    AccountWalletStockQuote:
+      type: object
+      required: [market, side, shares, price, feeBps, feeUsd, networkFeeEth, venue, blockers, transactions]
+      properties:
+        market: {type: string}
+        side: {type: string, enum: [buy, sell]}
+        spendUsdg: {type: string, description: "buy: the USDG spent, Infi's fee included"}
+        receiveUsdg: {type: string, description: "sell: the USDG expected, fees taken"}
+        minUsdg: {type: string, description: "sell: the least USDG at the 1% slippage"}
+        shares: {type: string, description: "buy: the shares expected; sell: the shares given"}
+        minShares: {type: string, description: "buy: the least shares at the 1% slippage"}
+        price: {type: string, description: "Dollars per share, every fee included"}
+        feeBps: {type: integer, example: 50}
+        feeUsd: {type: string, description: "Infi's 0.5%, in USDG"}
+        venueFeeUsd: {type: string, description: "0x's own fee, when it takes one"}
+        networkFeeEth: {type: string}
+        networkFeeUsd: {type: string}
+        venue: {type: string, example: "0x"}
+        blockers:
+          type: array
+          items: {type: string, enum: [usdg, gas, shares]}
+        transactions:
+          type: array
+          description: Empty when a blocker is present. Sign and send in order on chainId 4663.
+          items:
+            type: object
+            required: [kind, chainId, to, data, value]
+            properties:
+              kind: {type: string, enum: [approve, swap]}
+              chainId: {type: integer, format: int64}
+              to: {type: string}
+              data: {type: string}
+              value: {type: string}
+              gas: {type: string}
+    AccountWalletInvestCandles:
+      type: object
+      required: [market, interval, candles]
+      properties:
+        market: {type: string, example: "perp:BTC"}
+        interval: {type: string, example: 15m, description: "The interval the server picked for the range"}
+        candles:
+          type: array
+          items:
+            type: object
+            required: [t, o, h, l, c, v]
+            properties:
+              t: {type: integer, format: int64, description: "Open time, milliseconds since the epoch"}
+              o: {type: string}
+              h: {type: string}
+              l: {type: string}
+              c: {type: string}
+              v: {type: string, description: "Volume in the market's units"}
+    AccountWalletInvestAccount:
+      type: object
+      required: [address, feeApproved, maxFeeRate, spot, perps, orders]
+      properties:
+        address: {type: string, description: "The wallet's linked EVM address: the Hyperliquid account"}
+        feeApproved: {type: boolean, description: "The person approved Infi's builder fee up to the ceiling that covers both fees"}
+        maxFeeRate: {type: string, example: "0.5%"}
+        spot:
+          type: array
+          items:
+            type: object
+            required: [coin, total, hold]
+            properties: {coin: {type: string}, total: {type: string}, hold: {type: string}}
+        perps:
+          type: array
+          description: One entry for the main dex (`dex` empty) and one for each HIP-3 dex Infi lists
+          items:
+            type: object
+            required: [dex, accountValue, withdrawable, positions]
+            properties:
+              dex: {type: string}
+              accountValue: {type: string}
+              withdrawable: {type: string}
+              positions:
+                type: array
+                items:
+                  type: object
+                  required: [market, side, size, entryPrice, positionValue, unrealizedPnl, marginUsed, liquidationPrice, leverage, marginMode]
+                  properties:
+                    market: {type: string}
+                    side: {type: string, enum: [long, short]}
+                    size: {type: string}
+                    entryPrice: {type: string}
+                    positionValue: {type: string}
+                    unrealizedPnl: {type: string}
+                    marginUsed: {type: string}
+                    liquidationPrice: {type: string, nullable: true}
+                    leverage: {type: integer}
+                    marginMode: {type: string, enum: [cross, isolated]}
+        orders:
+          type: array
+          items:
+            type: object
+            required: [market, id, side, size, price]
+            properties:
+              market: {type: string}
+              id: {type: integer, format: int64}
+              side: {type: string, enum: [buy, sell]}
+              size: {type: string}
+              price: {type: string}
+    AccountWalletInvestIntent:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [approve_fee, order, close, cancel, leverage, transfer, withdraw]}
+        market: {type: string, example: "perp:BTC", description: "order, close, cancel and leverage"}
+        side: {type: string, enum: [buy, sell], description: "order"}
+        type: {type: string, enum: [market, limit], description: "order"}
+        size: {type: string, example: "0.001", description: "order: in the market's units, with at most its sizeDecimals"}
+        limitPrice: {type: string, description: "a limit order: a price the market takes (5 significant figures)"}
+        leverage: {type: integer, description: "leverage (required); an order may state it to be checked against the cap"}
+        cross: {type: boolean, description: "leverage: cross margin; isolated when absent"}
+        orderId: {type: integer, format: int64, description: "cancel"}
+        from: {type: string, enum: [spot, perp, xyz], description: "transfer"}
+        to: {type: string, enum: [spot, perp, xyz], description: "transfer"}
+        amount: {type: string, description: "transfer and withdraw: USDC, at most 6 decimals"}
+    AccountWalletInvestPrepared:
+      type: object
+      required: [kind, action, nonce, typedData, ticket, expiresAt, summary]
+      properties:
+        kind: {type: string}
+        action: {type: object, additionalProperties: true, description: "Hyperliquid's action, exactly as built; send it back unchanged"}
+        nonce: {type: integer, format: int64, description: "Milliseconds, strictly increasing per Account"}
+        typedData:
+          type: object
+          additionalProperties: true
+          description: "EIP-712 payload for eth_signTypedData_v4 (domain Exchange/1337 for an order, cancel or leverage; HyperliquidSignTransaction for the person-signed actions)"
+        ticket: {type: string}
+        expiresAt: {type: string, format: date-time}
+        summary:
+          type: object
+          additionalProperties: true
+          description: "What the review screen shows: market, side, type, size, price, notional, leverage, amount, destination, feeTenthsBps, reduceOnly"
+    AccountWalletInvestSubmit:
+      type: object
+      additionalProperties: false
+      required: [ticket, action, nonce, signature]
+      properties:
+        ticket: {type: string}
+        action: {type: object, additionalProperties: true}
+        nonce: {type: integer, format: int64}
+        signature: {type: string, description: "The 65-byte hex the wallet returns (0x, r, s, v)"}
+    AccountWalletInvestResult:
+      type: object
+      required: [kind, status]
+      properties:
+        kind: {type: string}
+        status:
+          type: string
+          enum: [filled, partial, resting, done]
+          description: "partial: an order filled in part and the rest was dropped; resting: a limit order on the book; done: an action with no fill"
+        orderId: {type: integer, format: int64}
+        filledSize: {type: string}
+        averagePrice: {type: string}
+    AccountWalletSwapAsset:
+      type: object
+      required: [network, asset, decimals, native]
+      properties:
+        network: {type: string, description: "A network id of GET /account/wallet/networks"}
+        asset: {type: string, description: "usdt, usdc or btc"}
+        decimals: {type: integer}
+        native: {type: boolean, description: "The network's own coin (Bitcoin's BTC)"}
+    AccountWalletSwapPairs:
+      type: object
+      required: [origins, destinations]
+      properties:
+        origins: {type: array, items: {$ref: "#/components/schemas/AccountWalletSwapAsset"}}
+        destinations: {type: array, items: {$ref: "#/components/schemas/AccountWalletSwapAsset"}}
+    AccountWalletSwapRequest:
+      type: object
+      additionalProperties: false
+      required: [fromNetwork, fromAsset, toNetwork, toAsset, amount]
+      properties:
+        fromNetwork: {type: string, example: ethereum}
+        fromAsset: {type: string, example: usdt}
+        toNetwork: {type: string, example: base}
+        toAsset: {type: string, example: usdc}
+        amount: {type: string, example: "50", description: "Decimal text in units of the origin asset"}
+    AccountWalletSwapInfiFee:
+      type: object
+      required: [bps, amount, asset]
+      properties:
+        bps: {type: integer, description: "What the person pays Infi, in basis points of the amount in"}
+        amount: {type: string, description: "That share of the amount in, decimal text in the origin asset's units"}
+        asset: {type: string}
+    AccountWalletSwapFee:
+      type: object
+      nullable: true
+      required: [amount, asset]
+      properties:
+        amount: {type: string}
+        asset: {type: string}
+    AccountWalletSwapQuote:
+      type: object
+      required: [fromNetwork, fromAsset, toNetwork, toAsset, amountIn, amountOut, minAmountOut, infiFee, routeFee, timeEstimateSeconds, expiresAt]
+      properties:
+        fromNetwork: {type: string}
+        fromAsset: {type: string}
+        toNetwork: {type: string}
+        toAsset: {type: string}
+        amountIn: {type: string, description: "Decimal text in the origin asset's units"}
+        amountOut: {type: string, description: "What the person receives, after every fee, in the destination asset's units"}
+        minAmountOut: {type: string, description: "The least they receive after the 1% slippage tolerance"}
+        infiFee: {$ref: "#/components/schemas/AccountWalletSwapInfiFee"}
+        routeFee:
+          type: object
+          required: [withdraw, refund]
+          description: The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.
+          properties:
+            withdraw: {$ref: "#/components/schemas/AccountWalletSwapFee"}
+            refund: {$ref: "#/components/schemas/AccountWalletSwapFee"}
+        timeEstimateSeconds: {type: integer, description: "Seconds after the deposit confirms"}
+        expiresAt: {type: string, format: date-time, description: "How long to treat this quote as fresh; a firm quote's real deadline is the swap's"}
+    AccountWalletSwap:
+      type: object
+      required: [id, status, fromNetwork, fromAsset, toNetwork, toAsset, amountIn, amountInRaw, amountOutQuoted, minAmountOut, amountOut, refundedAmount, infiFee, depositAddress, depositTxHash, destinationTxHash, recipient, refundTo, expiresAt, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        status:
+          type: string
+          enum: [quoted, awaiting_deposit, processing, completed, refunded, failed, expired]
+          description: >
+            quoted: waiting for the person's deposit. awaiting_deposit: the hash was reported, the route has not confirmed it. processing: the route has the deposit. completed and refunded are final. failed: the route reports an error, a refund is expected (not final). expired: the deadline passed with no deposit; a late deposit the route still sees moves it to processing.
+
+        fromNetwork: {type: string}
+        fromAsset: {type: string}
+        toNetwork: {type: string}
+        toAsset: {type: string}
+        amountIn: {type: string, description: "Decimal text in the origin asset's units"}
+        amountInRaw: {type: string, description: "The exact smallest-unit integer the transfer to depositAddress must carry"}
+        amountOutQuoted: {type: string}
+        minAmountOut: {type: string}
+        amountOut: {type: string, nullable: true, description: "What the route delivered, once it did"}
+        refundedAmount: {type: string, nullable: true, description: "What the route sent back to refundTo, in the origin asset's units"}
+        infiFee: {$ref: "#/components/schemas/AccountWalletSwapInfiFee"}
+        depositAddress: {type: string, description: "On the origin network. The screen checks it against what the route showed before the person signs."}
+        depositTxHash: {type: string, nullable: true}
+        destinationTxHash: {type: string, nullable: true}
+        recipient: {type: string, description: "The Account's wallet address on the destination network's family"}
+        refundTo: {type: string, description: "The Account's wallet address on the origin network's family"}
+        expiresAt: {type: string, format: date-time, description: "The deposit address stops being safe to use after this"}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    AccountWalletSwaps:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: {type: array, items: {$ref: "#/components/schemas/AccountWalletSwap"}}
+        nextCursor: {type: string, nullable: true}
+    AccountWalletNetworks:
+      type: object
+      required: [networks]
+      properties:
+        networks:
+          type: array
+          items:
+            type: object
+            required: [id, family, label, native, explorer, rpcUrl, assets, providers]
+            properties:
+              id: {type: string, example: base}
+              family: {type: string, enum: [evm, solana, tron, bitcoin]}
+              label: {type: string, example: Base}
+              chainId: {type: integer, format: int64, description: EVM networks only.}
+              native:
+                type: object
+                required: [symbol, decimals]
+                properties:
+                  symbol: {type: string, example: ETH}
+                  decimals: {type: integer}
+              explorer:
+                type: object
+                required: [tx, address]
+                properties:
+                  tx: {type: string, example: "https://basescan.org/tx/{hash}"}
+                  address: {type: string, example: "https://basescan.org/address/{address}"}
+              rpcUrl: {type: string, description: The public RPC endpoint the dashboard reads the network through (balances and fee estimates). A JSON-RPC node; TronGrid for Tron., example: "https://mainnet.base.org"}
+              priceFeed:
+                type: object
+                description: The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.
+                required: [contract, readOn]
+                properties:
+                  contract: {type: string}
+                  readOn: {type: string, description: "Id of the network the feed contract is read on; not always the priced network (the TRX feed is read on polygon).", example: base}
+              assets:
+                type: array
+                items:
+                  type: object
+                  required: [symbol, contract, decimals, native]
+                  properties:
+                    symbol: {type: string, description: "Lower case: usdt, usdc, eurc, pyusd, usde, dai, cbbtc, wbtc, weth; btc for Bitcoin's native coin"}
+                    contract: {type: string, description: "Contract on EVM and Tron, mint on Solana; empty for a native coin"}
+                    decimals: {type: integer}
+                    native: {type: boolean, description: The network's own coin, with no contract (Bitcoin's BTC).: null}
+              providers:
+                type: object
+                description: What each wallet provider supports on the network, by provider name.
+                additionalProperties:
+                  type: object
+                  required: [chain, feeInStable, send, sendAssets, sendMode]
+                  properties:
+                    chain: {type: string, description: The provider's name of the network on this deployment.}
+                    sendMode:
+                      type: string
+                      enum: [transfer, raw_sign]
+                      description: "How the dashboard sends through the provider. transfer: the provider builds and broadcasts the transfer. raw_sign: the dashboard builds the transaction, the provider signs its hash and the dashboard broadcasts it (Bitcoin)."
+                    feeInStable: {type: boolean, description: The provider can charge the network fee in the stablecoin sent.}
+                    send: {type: boolean, description: The dashboard sends on this network through the provider; true when sendAssets is not empty.}
+                    sendAssets:
+                      type: array
+                      description: Symbols (as in assets) the dashboard sends on this network through the provider; docs/state-machines/wallet-send.md says which a real transfer has verified. Empty on a sandbox deployment for a network the provider has no test chain for.
+                      items: {type: string, example: usdc}
+    AccountWalletBalances:
+      type: object
+      required: [positions, totalUsd, estimate]
+      properties:
+        positions:
+          type: array
+          items:
+            type: object
+            required: [network, asset, amount, usd]
+            properties:
+              network: {type: string, description: "base, ethereum, bsc, polygon, arbitrum, solana or tron"}
+              asset: {type: string, description: "A symbol of the network's assets in GET /account/wallet/networks: usdt, usdc, eurc, cbbtc..."}
+              amount: {type: string, description: "Decimal text in units of the asset"}
+              usd: {type: string, nullable: true, description: "Decimal text in dollars: one each for a dollar stablecoin, the EUR→USD rate for EURC, 1Click's price for a BTC or ETH wrapper. Null when it cannot be priced now; then it is not in totalUsd."}
+        totalUsd: {type: string, description: "Decimal text in dollars: the sum of the positions that have one"}
+        estimate:
+          type: object
+          nullable: true
+          description: The total in reais at the mid-market rate; null when no rate can be read.
+          required: [currency, amount, rate, asOf]
+          properties:
+            currency: {type: string, example: BRL}
+            amount: {type: string}
+            rate: {type: string}
+            asOf: {type: string, format: date-time}
+    AccountWalletTransactions:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, direction, kind, asset, network, amount, counterparty, txHash, occurredAt]
+            properties:
+              id: {type: string, format: uuid}
+              direction: {type: string, enum: [in, out]}
+              kind:
+                type: string
+                description: "`deposit`, `withdrawal` or `payout`; open: onramp, yield_earned and payment_request join later."
+              asset: {type: string}
+              network: {type: string}
+              amount: {type: string, description: "Decimal text in units of the asset"}
+              counterparty:
+                type: object
+                required: [address, name]
+                properties:
+                  address: {type: string}
+                  name: {type: string, nullable: true}
+              txHash: {type: string}
+              occurredAt: {type: string, format: date-time}
+        nextCursor: {type: string, nullable: true}
+    PaymentRequestInput:
+      type: object
+      additionalProperties: false
+      required: [service, amount, dueOn]
+      properties:
+        customerName: {type: string}
+        customerEmail: {type: string, format: email}
+        service: {type: string}
+        amount: {type: string, description: "USD, at most 2 decimals; the final amount adds the cents tag"}
+        dueOn: {type: string, format: date}
+        repeats: {type: boolean, description: "Opens the next request a month later, on the due date"}
+    PaymentRequest:
+      type: object
+      required: [id, number, code, url, customerName, customerEmail, service, amount, total, currency, dueOn, status, overdue, repeats, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, description: "Per Account; shown as COB-0001"}
+        code: {type: string}
+        url: {type: string, description: "The payer page"}
+        customerName: {type: string}
+        customerEmail: {type: string}
+        service: {type: string}
+        amount: {type: string}
+        total: {type: string, description: "amount plus the cents tag: what the payer sends"}
+        currency: {type: string, enum: [USD]}
+        dueOn: {type: string, format: date}
+        status: {type: string, enum: [open, paid, void]}
+        overdue: {type: boolean}
+        repeats: {type: boolean}
+        recurrence: {type: string, nullable: true, enum: [active, stopped]}
+        sentAt: {type: string, format: date-time, nullable: true}
+        paidAt: {type: string, format: date-time, nullable: true}
+        payment:
+          type: object
+          nullable: true
+          required: [rail]
+          properties:
+            rail: {type: string, enum: [crypto, outside]}
+            txHash: {type: string, nullable: true}
+            asset: {type: string, nullable: true}
+            network: {type: string, nullable: true}
+        voidedAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+    PaymentRequestList:
+      type: object
+      required: [requests, totals]
+      properties:
+        requests: {type: array, items: {$ref: "#/components/schemas/PaymentRequest"}}
+        totals:
+          type: object
+          required: [toReceive, overdue, receivedThisMonth]
+          properties:
+            toReceive: {type: string}
+            overdue: {type: string}
+            receivedThisMonth: {type: string}
+    PublicPaymentRequest:
+      type: object
+      required: [id, number, merchant, service, total, currency, dueOn, status, overdue, options]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer}
+        merchant:
+          type: object
+          required: [name, slug]
+          properties:
+            name: {type: string}
+            slug: {type: string}
+        service: {type: string}
+        total: {type: string}
+        currency: {type: string, enum: [USD]}
+        dueOn: {type: string, format: date}
+        status: {type: string, enum: [open, paid, void]}
+        overdue: {type: boolean}
+        options:
+          type: array
+          items:
+            type: object
+            required: [asset, networks]
+            properties:
+              asset: {type: string, enum: [usdc, usdt]}
+              networks:
+                type: array
+                items:
+                  type: object
+                  required: [network, address]
+                  properties:
+                    network: {type: string}
+                    address: {type: string}
+    AccountWalletYield:
+      type: object
+      required: [positions]
+      properties:
+        positions:
+          type: array
+          items: {$ref: "#/components/schemas/AccountWalletYieldPosition"}
+    AccountWalletYieldPosition:
+      type: object
+      required: [provider, network, asset, inVault, earnedTotal, userApyBps, appApyBps]
+      properties:
+        provider: {type: string, enum: [privy_earn, aave]}
+        network: {type: string, description: "The network the position is on (base, arbitrum)."}
+        asset: {type: string, description: "The token, upper case (USDC, USDT)."}
+        inVault: {type: string, description: "What the wallet has in the venue now, in the asset's units."}
+        earnedTotal:
+          type: [string, "null"]
+          description: "What the position made so far: its value minus what was put in, net of what was taken out. Never negative. Null when the venue gives no history (aave)."
+        userApyBps: {type: integer, description: "What the owner earns a year, in basis points."}
+        appApyBps: {type: integer, description: "What the app keeps a year, in basis points; zero when none."}
+        vaultId: {type: string, description: "privy_earn: the Privy Earn vault of this deployment."}
+        walletId: {type: string, description: "privy_earn: the Privy id of the owner's EVM wallet, the key of deposit and withdraw."}
+        chainId: {type: integer, description: "aave: the chain id (42161 for Arbitrum)."}
+        pool: {type: string, description: "aave: the Aave v3 Pool the owner supplies to and withdraws from."}
+        assetContract: {type: string, description: "aave: the token contract (approve target's token)."}
+        receiptToken: {type: string, description: "aave: the aToken whose balance is the position."}
     KycVerification:
       type: object
       required: [id, kind, status, statusChangedAt, createdAt]
@@ -5824,7 +7105,7 @@ components:
       type: object
       required: [paymentMethod, currency, marginPercent, marginFixed]
       properties:
-        paymentMethod: {type: string, enum: [card, bank_transfer, crypto, pix, boleto]}
+        paymentMethod: {type: string, enum: [card, bank_transfer, crypto, pix, boleto, moonpay]}
         currency: {type: string, pattern: "^[A-Z]{3}$"}
         marginPercent: {type: string, example: "1.0000"}
         marginFixed: {type: string, example: "0.00"}
@@ -5836,7 +7117,7 @@ components:
         reason: {type: string, enum: [referral, negotiated, launch_2027]}
         paymentMethod:
           type: [string, "null"]
-          enum: [card, bank_transfer, crypto, pix, boleto, null]
+          enum: [card, bank_transfer, crypto, pix, boleto, moonpay, null]
           description: Null covers every method.
         marginPercent: {type: string, example: "4.0000"}
         marginFixed:
@@ -6134,6 +7415,33 @@ components:
                 secret: {type: string, description: Only when the key was minted by this call.}
                 name: {type: string}
                 reused: {type: boolean, description: The project already held this key; no secret is returned.}
+    SignupAttribution:
+      type: object
+      description: >
+        The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.
+
+      properties:
+        utmSource: {type: string}
+        utmMedium: {type: string}
+        utmCampaign: {type: string}
+        utmContent: {type: string}
+        cta:
+          type: string
+          description: >
+            The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.
+
+        landingUrl:
+          type: string
+          description: The page the visitor first landed on.
+        fbc:
+          type: string
+          description: Meta's click id cookie (`_fbc`), or one built from `fbclid`.
+        fbp:
+          type: string
+          description: Meta's browser id cookie (`_fbp`).
+        gclid: {type: string}
+        gbraid: {type: string}
+        wbraid: {type: string}
     SessionBootstrapRequest:
       type: object
       required: [accountName]
@@ -6178,6 +7486,8 @@ components:
         signupNote:
           type: string
           description: What would make getting paid from abroad easier for them. Optional; cut to 1000 characters.
+        attribution:
+          $ref: '#/components/schemas/SignupAttribution'
     SessionBootstrapResponse:
       type: object
       required: [email, tenant, user]
@@ -6742,6 +8052,9 @@ components:
         crypto:
           $ref: "#/components/schemas/CryptoInstructions"
           description: The session's open crypto payment, so a reloaded page shows where to send it again.
+        moonpay:
+          $ref: "#/components/schemas/MoonPayCheckout"
+          description: The session's open MoonPay charge, so a reloaded page mounts the same widget.
     CheckoutAction:
       type: object
       required: [id, type, label, inputSchema]
@@ -6931,6 +8244,25 @@ components:
       properties:
         challengeId: {type: string, format: uuid}
         code: {type: string, pattern: "^[0-9]{6}$"}
+    BuyerRememberToken:
+      type: object
+      required: [rememberToken]
+      properties:
+        rememberToken: {type: string, description: The device token a remembered charge returned (ADR 0091).}
+        locale:
+          type: string
+          description: >
+            Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.
+
+    RecognizedBuyer:
+      type: object
+      required: [email]
+      properties:
+        email: {type: string, format: email}
+        phone: {type: string}
+        name: {type: string, description: Only for a purchase remembered under text v2.}
+        country: {type: string, description: ISO 3166-1 alpha-2; only under text v2.}
+        taxId: {type: string, description: CPF/CNPJ as typed; only under text v2.}
     CLIProject:
       type: object
       required: [projectId]
