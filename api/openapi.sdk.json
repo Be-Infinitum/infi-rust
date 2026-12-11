@@ -589,6 +589,16 @@
         },
         "description": "Resource not found"
       },
+      "PaymentRequestOne": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PaymentRequest"
+            }
+          }
+        },
+        "description": "The payment request"
+      },
       "PlanChanged": {
         "content": {
           "application/json": {
@@ -1560,6 +1570,1593 @@
         ],
         "type": "object"
       },
+      "AccountWallet": {
+        "properties": {
+          "addresses": {
+            "items": {
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "family": {
+                  "enum": [
+                    "evm",
+                    "solana",
+                    "tron",
+                    "bitcoin"
+                  ],
+                  "type": "string"
+                },
+                "networks": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "origin": {
+                  "enum": [
+                    "created",
+                    "imported"
+                  ],
+                  "type": "string"
+                },
+                "privyWalletId": {
+                  "description": "The Privy wallet id of this address, which the browser needs to ask Privy to pay a send's network fee in the stablecoin. Null for a wallet linked before it was stored and not read since.\n",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "family",
+                "address",
+                "networks",
+                "origin",
+                "privyWalletId"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "holder": {
+            "description": "Whether the Account is a person (CPF) or a business (CNPJ), read from its payout identity; null for a foreign tax id or no identity.\n",
+            "enum": [
+              "personal",
+              "business",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "origin": {
+            "description": "The EVM wallet's origin",
+            "enum": [
+              "created",
+              "imported"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "linkedAt",
+          "origin",
+          "holder",
+          "addresses"
+        ],
+        "type": "object"
+      },
+      "AccountWalletBalances": {
+        "properties": {
+          "estimate": {
+            "description": "The total in reais at the mid-market rate; null when no rate can be read.",
+            "nullable": true,
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "asOf": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "currency": {
+                "example": "BRL",
+                "type": "string"
+              },
+              "rate": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "currency",
+              "amount",
+              "rate",
+              "asOf"
+            ],
+            "type": "object"
+          },
+          "positions": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal text in units of the asset",
+                  "type": "string"
+                },
+                "asset": {
+                  "description": "A symbol of the network's assets in GET /account/wallet/networks: usdt, usdc, eurc, cbbtc...",
+                  "type": "string"
+                },
+                "network": {
+                  "description": "base, ethereum, bsc, polygon, arbitrum, solana or tron",
+                  "type": "string"
+                },
+                "usd": {
+                  "description": "Decimal text in dollars: one each for a dollar stablecoin, the EUR→USD rate for EURC, 1Click's price for a BTC or ETH wrapper. Null when it cannot be priced now; then it is not in totalUsd.",
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "network",
+                "asset",
+                "amount",
+                "usd"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totalUsd": {
+            "description": "Decimal text in dollars: the sum of the positions that have one",
+            "type": "string"
+          }
+        },
+        "required": [
+          "positions",
+          "totalUsd",
+          "estimate"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestAccount": {
+        "properties": {
+          "address": {
+            "description": "The wallet's linked EVM address: the Hyperliquid account",
+            "type": "string"
+          },
+          "feeApproved": {
+            "description": "The person approved Infi's builder fee up to the ceiling that covers both fees",
+            "type": "boolean"
+          },
+          "maxFeeRate": {
+            "example": "0.5%",
+            "type": "string"
+          },
+          "orders": {
+            "items": {
+              "properties": {
+                "id": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "market": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string"
+                },
+                "side": {
+                  "enum": [
+                    "buy",
+                    "sell"
+                  ],
+                  "type": "string"
+                },
+                "size": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "market",
+                "id",
+                "side",
+                "size",
+                "price"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "perps": {
+            "description": "One entry for the main dex (`dex` empty) and one for each HIP-3 dex Infi lists",
+            "items": {
+              "properties": {
+                "accountValue": {
+                  "type": "string"
+                },
+                "dex": {
+                  "type": "string"
+                },
+                "positions": {
+                  "items": {
+                    "properties": {
+                      "entryPrice": {
+                        "type": "string"
+                      },
+                      "leverage": {
+                        "type": "integer"
+                      },
+                      "liquidationPrice": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "marginMode": {
+                        "enum": [
+                          "cross",
+                          "isolated"
+                        ],
+                        "type": "string"
+                      },
+                      "marginUsed": {
+                        "type": "string"
+                      },
+                      "market": {
+                        "type": "string"
+                      },
+                      "positionValue": {
+                        "type": "string"
+                      },
+                      "side": {
+                        "enum": [
+                          "long",
+                          "short"
+                        ],
+                        "type": "string"
+                      },
+                      "size": {
+                        "type": "string"
+                      },
+                      "unrealizedPnl": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "market",
+                      "side",
+                      "size",
+                      "entryPrice",
+                      "positionValue",
+                      "unrealizedPnl",
+                      "marginUsed",
+                      "liquidationPrice",
+                      "leverage",
+                      "marginMode"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "withdrawable": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "dex",
+                "accountValue",
+                "withdrawable",
+                "positions"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "spot": {
+            "items": {
+              "properties": {
+                "coin": {
+                  "type": "string"
+                },
+                "hold": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "coin",
+                "total",
+                "hold"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "address",
+          "feeApproved",
+          "maxFeeRate",
+          "spot",
+          "perps",
+          "orders"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestCandles": {
+        "properties": {
+          "candles": {
+            "items": {
+              "properties": {
+                "c": {
+                  "type": "string"
+                },
+                "h": {
+                  "type": "string"
+                },
+                "l": {
+                  "type": "string"
+                },
+                "o": {
+                  "type": "string"
+                },
+                "t": {
+                  "description": "Open time, milliseconds since the epoch",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "v": {
+                  "description": "Volume in the market's units",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "t",
+                "o",
+                "h",
+                "l",
+                "c",
+                "v"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "interval": {
+            "description": "The interval the server picked for the range",
+            "example": "15m",
+            "type": "string"
+          },
+          "market": {
+            "example": "perp:BTC",
+            "type": "string"
+          }
+        },
+        "required": [
+          "market",
+          "interval",
+          "candles"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestIntent": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "transfer and withdraw: USDC, at most 6 decimals",
+            "type": "string"
+          },
+          "cross": {
+            "description": "leverage: cross margin; isolated when absent",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "transfer",
+            "enum": [
+              "spot",
+              "perp",
+              "xyz"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "approve_fee",
+              "order",
+              "close",
+              "cancel",
+              "leverage",
+              "transfer",
+              "withdraw"
+            ],
+            "type": "string"
+          },
+          "leverage": {
+            "description": "leverage (required); an order may state it to be checked against the cap",
+            "type": "integer"
+          },
+          "limitPrice": {
+            "description": "a limit order: a price the market takes (5 significant figures)",
+            "type": "string"
+          },
+          "market": {
+            "description": "order, close, cancel and leverage",
+            "example": "perp:BTC",
+            "type": "string"
+          },
+          "orderId": {
+            "description": "cancel",
+            "format": "int64",
+            "type": "integer"
+          },
+          "side": {
+            "description": "order",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "size": {
+            "description": "order: in the market's units, with at most its sizeDecimals",
+            "example": "0.001",
+            "type": "string"
+          },
+          "to": {
+            "description": "transfer",
+            "enum": [
+              "spot",
+              "perp",
+              "xyz"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "description": "order",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestMarket": {
+        "properties": {
+          "address": {
+            "description": "A Stock Token's contract on Robinhood Chain (lower case)",
+            "type": "string"
+          },
+          "dayVolumeUsd": {
+            "description": "Volume of the last 24 hours, in dollars",
+            "type": "string"
+          },
+          "dex": {
+            "description": "Present on a HIP-3 market",
+            "type": "string"
+          },
+          "feeTenthsBps": {
+            "description": "Infi's builder fee on an order here, in tenths of a basis point (50 is 0.05%)",
+            "type": "integer"
+          },
+          "fundingRate": {
+            "description": "Hourly funding rate as a fraction (0.0000125 is 0.00125% an hour). Perpetuals only",
+            "type": "string"
+          },
+          "id": {
+            "description": "perp:BTC (main dex), xyz:TSLA (a HIP-3 dex), spot:HYPE, or stock:<address> (a Stock Token, by its contract address)",
+            "example": "perp:BTC",
+            "type": "string"
+          },
+          "isolatedOnly": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "perp",
+              "hip3",
+              "spot",
+              "stock"
+            ],
+            "type": "string"
+          },
+          "maxLeverage": {
+            "description": "The market's maximum under PULSE_HYPERLIQUID_MAX_LEVERAGE; 1 on spot",
+            "type": "integer"
+          },
+          "minOrderUsd": {
+            "type": "string"
+          },
+          "name": {
+            "description": "A Stock Token's company or fund",
+            "example": "Apple",
+            "type": "string"
+          },
+          "network": {
+            "description": "Where the market trades: Hyperliquid, or Robinhood Chain for a Stock Token",
+            "enum": [
+              "hyperliquid",
+              "robinhood"
+            ],
+            "type": "string"
+          },
+          "prevDayPrice": {
+            "description": "Price 24 hours ago, decimal text in dollars. Absent when Hyperliquid gave none",
+            "type": "string"
+          },
+          "price": {
+            "description": "Mid price, decimal text in dollars. A Stock Token's is one share: LI.FI's price of the raw token divided by its ScaledUI multiplier",
+            "type": "string"
+          },
+          "sizeDecimals": {
+            "description": "Most places an order size may have",
+            "type": "integer"
+          },
+          "symbol": {
+            "example": "BTC",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "network",
+          "symbol",
+          "price",
+          "sizeDecimals",
+          "maxLeverage",
+          "isolatedOnly",
+          "feeTenthsBps",
+          "minOrderUsd"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestPrepared": {
+        "properties": {
+          "action": {
+            "additionalProperties": true,
+            "description": "Hyperliquid's action, exactly as built; send it back unchanged",
+            "type": "object"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "nonce": {
+            "description": "Milliseconds, strictly increasing per Account",
+            "format": "int64",
+            "type": "integer"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "description": "What the review screen shows: market, side, type, size, price, notional, leverage, amount, destination, feeTenthsBps, reduceOnly",
+            "type": "object"
+          },
+          "ticket": {
+            "type": "string"
+          },
+          "typedData": {
+            "additionalProperties": true,
+            "description": "EIP-712 payload for eth_signTypedData_v4 (domain Exchange/1337 for an order, cancel or leverage; HyperliquidSignTransaction for the person-signed actions)",
+            "type": "object"
+          }
+        },
+        "required": [
+          "kind",
+          "action",
+          "nonce",
+          "typedData",
+          "ticket",
+          "expiresAt",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestResult": {
+        "properties": {
+          "averagePrice": {
+            "type": "string"
+          },
+          "filledSize": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "orderId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "description": "partial: an order filled in part and the rest was dropped; resting: a limit order on the book; done: an action with no fill",
+            "enum": [
+              "filled",
+              "partial",
+              "resting",
+              "done"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AccountWalletInvestSubmit": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "nonce": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "signature": {
+            "description": "The 65-byte hex the wallet returns (0x, r, s, v)",
+            "type": "string"
+          },
+          "ticket": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticket",
+          "action",
+          "nonce",
+          "signature"
+        ],
+        "type": "object"
+      },
+      "AccountWalletName": {
+        "properties": {
+          "address": {
+            "description": "As the family spells it: EVM lowercased",
+            "type": "string"
+          },
+          "family": {
+            "enum": [
+              "evm",
+              "solana",
+              "tron",
+              "bitcoin"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 32,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "address",
+          "name"
+        ],
+        "type": "object"
+      },
+      "AccountWalletNames": {
+        "properties": {
+          "names": {
+            "items": {
+              "$ref": "#/components/schemas/AccountWalletName"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "names"
+        ],
+        "type": "object"
+      },
+      "AccountWalletNetworks": {
+        "properties": {
+          "networks": {
+            "items": {
+              "properties": {
+                "assets": {
+                  "items": {
+                    "properties": {
+                      "contract": {
+                        "description": "Contract on EVM and Tron, mint on Solana; empty for a native coin",
+                        "type": "string"
+                      },
+                      "decimals": {
+                        "type": "integer"
+                      },
+                      "native": {
+                        "description": "The network's own coin",
+                        "type": "boolean",
+                        "with no contract (Bitcoin's BTC).": null
+                      },
+                      "symbol": {
+                        "description": "Lower case: usdt, usdc, eurc, pyusd, usde, dai, cbbtc, wbtc, weth; btc for Bitcoin's native coin",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "symbol",
+                      "contract",
+                      "decimals",
+                      "native"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "chainId": {
+                  "description": "EVM networks only.",
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "explorer": {
+                  "properties": {
+                    "address": {
+                      "example": "https://basescan.org/address/{address}",
+                      "type": "string"
+                    },
+                    "tx": {
+                      "example": "https://basescan.org/tx/{hash}",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "tx",
+                    "address"
+                  ],
+                  "type": "object"
+                },
+                "family": {
+                  "enum": [
+                    "evm",
+                    "solana",
+                    "tron",
+                    "bitcoin"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "example": "base",
+                  "type": "string"
+                },
+                "label": {
+                  "example": "Base",
+                  "type": "string"
+                },
+                "native": {
+                  "properties": {
+                    "decimals": {
+                      "type": "integer"
+                    },
+                    "symbol": {
+                      "example": "ETH",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "symbol",
+                    "decimals"
+                  ],
+                  "type": "object"
+                },
+                "priceFeed": {
+                  "description": "The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.",
+                  "properties": {
+                    "contract": {
+                      "type": "string"
+                    },
+                    "readOn": {
+                      "description": "Id of the network the feed contract is read on; not always the priced network (the TRX feed is read on polygon).",
+                      "example": "base",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "contract",
+                    "readOn"
+                  ],
+                  "type": "object"
+                },
+                "providers": {
+                  "additionalProperties": {
+                    "properties": {
+                      "chain": {
+                        "description": "The provider's name of the network on this deployment.",
+                        "type": "string"
+                      },
+                      "feeInStable": {
+                        "description": "The provider can charge the network fee in the stablecoin sent.",
+                        "type": "boolean"
+                      },
+                      "send": {
+                        "description": "The dashboard sends on this network through the provider; true when sendAssets is not empty.",
+                        "type": "boolean"
+                      },
+                      "sendAssets": {
+                        "description": "Symbols (as in assets) the dashboard sends on this network through the provider; docs/state-machines/wallet-send.md says which a real transfer has verified. Empty on a sandbox deployment for a network the provider has no test chain for.",
+                        "items": {
+                          "example": "usdc",
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "sendMode": {
+                        "description": "How the dashboard sends through the provider. transfer: the provider builds and broadcasts the transfer. raw_sign: the dashboard builds the transaction, the provider signs its hash and the dashboard broadcasts it (Bitcoin).",
+                        "enum": [
+                          "transfer",
+                          "raw_sign"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "chain",
+                      "feeInStable",
+                      "send",
+                      "sendAssets",
+                      "sendMode"
+                    ],
+                    "type": "object"
+                  },
+                  "description": "What each wallet provider supports on the network, by provider name.",
+                  "type": "object"
+                },
+                "rpcUrl": {
+                  "description": "The public RPC endpoint the dashboard reads the network through (balances and fee estimates). A JSON-RPC node; TronGrid for Tron.",
+                  "example": "https://mainnet.base.org",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "family",
+                "label",
+                "native",
+                "explorer",
+                "rpcUrl",
+                "assets",
+                "providers"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "networks"
+        ],
+        "type": "object"
+      },
+      "AccountWalletScreening": {
+        "properties": {
+          "status": {
+            "enum": [
+              "clear",
+              "blocked"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "AccountWalletStockAccount": {
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "eth": {
+            "description": "ETH on Robinhood Chain: the network fee",
+            "type": "string"
+          },
+          "holdings": {
+            "items": {
+              "properties": {
+                "market": {
+                  "example": "stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+                  "type": "string"
+                },
+                "price": {
+                  "description": "Dollars per share",
+                  "type": "string"
+                },
+                "shares": {
+                  "description": "Shares, the ScaledUI multiplier applied",
+                  "type": "string"
+                },
+                "symbol": {
+                  "example": "AAPL",
+                  "type": "string"
+                },
+                "valueUsd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "market",
+                "symbol",
+                "shares",
+                "price",
+                "valueUsd"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "usdg": {
+            "description": "USDG on Robinhood Chain, in dollars",
+            "type": "string"
+          }
+        },
+        "required": [
+          "address",
+          "usdg",
+          "eth",
+          "holdings"
+        ],
+        "type": "object"
+      },
+      "AccountWalletStockIntent": {
+        "additionalProperties": false,
+        "properties": {
+          "all": {
+            "description": "sell: the whole balance (the raw balance, so nothing is left behind)",
+            "type": "boolean"
+          },
+          "amount": {
+            "description": "buy: USDG to spend (at most 6 decimals, at least 1); sell: shares",
+            "type": "string"
+          },
+          "market": {
+            "example": "stock:0xaf3d76f1834a1d425780943c99ea8a608f8a93f9",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "market",
+          "side"
+        ],
+        "type": "object"
+      },
+      "AccountWalletStockQuote": {
+        "properties": {
+          "blockers": {
+            "items": {
+              "enum": [
+                "usdg",
+                "gas",
+                "shares"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "feeBps": {
+            "example": 50,
+            "type": "integer"
+          },
+          "feeUsd": {
+            "description": "Infi's 0.5%, in USDG",
+            "type": "string"
+          },
+          "market": {
+            "type": "string"
+          },
+          "minShares": {
+            "description": "buy: the least shares at the 1% slippage",
+            "type": "string"
+          },
+          "minUsdg": {
+            "description": "sell: the least USDG at the 1% slippage",
+            "type": "string"
+          },
+          "networkFeeEth": {
+            "type": "string"
+          },
+          "networkFeeUsd": {
+            "type": "string"
+          },
+          "price": {
+            "description": "Dollars per share, every fee included",
+            "type": "string"
+          },
+          "receiveUsdg": {
+            "description": "sell: the USDG expected, fees taken",
+            "type": "string"
+          },
+          "shares": {
+            "description": "buy: the shares expected; sell: the shares given",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "spendUsdg": {
+            "description": "buy: the USDG spent, Infi's fee included",
+            "type": "string"
+          },
+          "transactions": {
+            "description": "Empty when a blocker is present. Sign and send in order on chainId 4663.",
+            "items": {
+              "properties": {
+                "chainId": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "data": {
+                  "type": "string"
+                },
+                "gas": {
+                  "type": "string"
+                },
+                "kind": {
+                  "enum": [
+                    "approve",
+                    "swap"
+                  ],
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "chainId",
+                "to",
+                "data",
+                "value"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "venue": {
+            "example": "0x",
+            "type": "string"
+          },
+          "venueFeeUsd": {
+            "description": "0x's own fee, when it takes one",
+            "type": "string"
+          }
+        },
+        "required": [
+          "market",
+          "side",
+          "shares",
+          "price",
+          "feeBps",
+          "feeUsd",
+          "networkFeeEth",
+          "venue",
+          "blockers",
+          "transactions"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwap": {
+        "properties": {
+          "amountIn": {
+            "description": "Decimal text in the origin asset's units",
+            "type": "string"
+          },
+          "amountInRaw": {
+            "description": "The exact smallest-unit integer the transfer to depositAddress must carry",
+            "type": "string"
+          },
+          "amountOut": {
+            "description": "What the route delivered, once it did",
+            "nullable": true,
+            "type": "string"
+          },
+          "amountOutQuoted": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "depositAddress": {
+            "description": "On the origin network. The screen checks it against what the route showed before the person signs.",
+            "type": "string"
+          },
+          "depositTxHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "destinationTxHash": {
+            "nullable": true,
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "The deposit address stops being safe to use after this",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fromAsset": {
+            "type": "string"
+          },
+          "fromNetwork": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "infiFee": {
+            "$ref": "#/components/schemas/AccountWalletSwapInfiFee"
+          },
+          "minAmountOut": {
+            "type": "string"
+          },
+          "recipient": {
+            "description": "The Account's wallet address on the destination network's family",
+            "type": "string"
+          },
+          "refundTo": {
+            "description": "The Account's wallet address on the origin network's family",
+            "type": "string"
+          },
+          "refundedAmount": {
+            "description": "What the route sent back to refundTo, in the origin asset's units",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "description": "quoted: waiting for the person's deposit. awaiting_deposit: the hash was reported, the route has not confirmed it. processing: the route has the deposit. completed and refunded are final. failed: the route reports an error, a refund is expected (not final). expired: the deadline passed with no deposit; a late deposit the route still sees moves it to processing.\n",
+            "enum": [
+              "quoted",
+              "awaiting_deposit",
+              "processing",
+              "completed",
+              "refunded",
+              "failed",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "toAsset": {
+            "type": "string"
+          },
+          "toNetwork": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "fromNetwork",
+          "fromAsset",
+          "toNetwork",
+          "toAsset",
+          "amountIn",
+          "amountInRaw",
+          "amountOutQuoted",
+          "minAmountOut",
+          "amountOut",
+          "refundedAmount",
+          "infiFee",
+          "depositAddress",
+          "depositTxHash",
+          "destinationTxHash",
+          "recipient",
+          "refundTo",
+          "expiresAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapAsset": {
+        "properties": {
+          "asset": {
+            "description": "usdt, usdc or btc",
+            "type": "string"
+          },
+          "decimals": {
+            "type": "integer"
+          },
+          "native": {
+            "description": "The network's own coin (Bitcoin's BTC)",
+            "type": "boolean"
+          },
+          "network": {
+            "description": "A network id of GET /account/wallet/networks",
+            "type": "string"
+          }
+        },
+        "required": [
+          "network",
+          "asset",
+          "decimals",
+          "native"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapFee": {
+        "nullable": true,
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "asset": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "asset"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapInfiFee": {
+        "properties": {
+          "amount": {
+            "description": "That share of the amount in, decimal text in the origin asset's units",
+            "type": "string"
+          },
+          "asset": {
+            "type": "string"
+          },
+          "bps": {
+            "description": "What the person pays Infi, in basis points of the amount in",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bps",
+          "amount",
+          "asset"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapPairs": {
+        "properties": {
+          "destinations": {
+            "items": {
+              "$ref": "#/components/schemas/AccountWalletSwapAsset"
+            },
+            "type": "array"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/AccountWalletSwapAsset"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "origins",
+          "destinations"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapQuote": {
+        "properties": {
+          "amountIn": {
+            "description": "Decimal text in the origin asset's units",
+            "type": "string"
+          },
+          "amountOut": {
+            "description": "What the person receives, after every fee, in the destination asset's units",
+            "type": "string"
+          },
+          "expiresAt": {
+            "description": "How long to treat this quote as fresh; a firm quote's real deadline is the swap's",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fromAsset": {
+            "type": "string"
+          },
+          "fromNetwork": {
+            "type": "string"
+          },
+          "infiFee": {
+            "$ref": "#/components/schemas/AccountWalletSwapInfiFee"
+          },
+          "minAmountOut": {
+            "description": "The least they receive after the 1% slippage tolerance",
+            "type": "string"
+          },
+          "routeFee": {
+            "description": "The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.",
+            "properties": {
+              "refund": {
+                "$ref": "#/components/schemas/AccountWalletSwapFee"
+              },
+              "withdraw": {
+                "$ref": "#/components/schemas/AccountWalletSwapFee"
+              }
+            },
+            "required": [
+              "withdraw",
+              "refund"
+            ],
+            "type": "object"
+          },
+          "timeEstimateSeconds": {
+            "description": "Seconds after the deposit confirms",
+            "type": "integer"
+          },
+          "toAsset": {
+            "type": "string"
+          },
+          "toNetwork": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromNetwork",
+          "fromAsset",
+          "toNetwork",
+          "toAsset",
+          "amountIn",
+          "amountOut",
+          "minAmountOut",
+          "infiFee",
+          "routeFee",
+          "timeEstimateSeconds",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwapRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Decimal text in units of the origin asset",
+            "example": "50",
+            "type": "string"
+          },
+          "fromAsset": {
+            "example": "usdt",
+            "type": "string"
+          },
+          "fromNetwork": {
+            "example": "ethereum",
+            "type": "string"
+          },
+          "toAsset": {
+            "example": "usdc",
+            "type": "string"
+          },
+          "toNetwork": {
+            "example": "base",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fromNetwork",
+          "fromAsset",
+          "toNetwork",
+          "toAsset",
+          "amount"
+        ],
+        "type": "object"
+      },
+      "AccountWalletSwaps": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountWalletSwap"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "AccountWalletTransactions": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "description": "Decimal text in units of the asset",
+                  "type": "string"
+                },
+                "asset": {
+                  "type": "string"
+                },
+                "counterparty": {
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "address",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "direction": {
+                  "enum": [
+                    "in",
+                    "out"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "kind": {
+                  "description": "`deposit`, `withdrawal` or `payout`; open: onramp, yield_earned and payment_request join later.",
+                  "type": "string"
+                },
+                "network": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                "txHash": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "direction",
+                "kind",
+                "asset",
+                "network",
+                "amount",
+                "counterparty",
+                "txHash",
+                "occurredAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "nextCursor": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "type": "object"
+      },
+      "AccountWalletYield": {
+        "properties": {
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/AccountWalletYieldPosition"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "positions"
+        ],
+        "type": "object"
+      },
+      "AccountWalletYieldPosition": {
+        "properties": {
+          "appApyBps": {
+            "description": "What the app keeps a year, in basis points; zero when none.",
+            "type": "integer"
+          },
+          "asset": {
+            "description": "The token, upper case (USDC, USDT).",
+            "type": "string"
+          },
+          "assetContract": {
+            "description": "aave: the token contract (approve target's token).",
+            "type": "string"
+          },
+          "chainId": {
+            "description": "aave: the chain id (42161 for Arbitrum).",
+            "type": "integer"
+          },
+          "earnedTotal": {
+            "description": "What the position made so far: its value minus what was put in, net of what was taken out. Never negative. Null when the venue gives no history (aave).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inVault": {
+            "description": "What the wallet has in the venue now, in the asset's units.",
+            "type": "string"
+          },
+          "network": {
+            "description": "The network the position is on (base, arbitrum).",
+            "type": "string"
+          },
+          "pool": {
+            "description": "aave: the Aave v3 Pool the owner supplies to and withdraws from.",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "privy_earn",
+              "aave"
+            ],
+            "type": "string"
+          },
+          "receiptToken": {
+            "description": "aave: the aToken whose balance is the position.",
+            "type": "string"
+          },
+          "userApyBps": {
+            "description": "What the owner earns a year, in basis points.",
+            "type": "integer"
+          },
+          "vaultId": {
+            "description": "privy_earn: the Privy Earn vault of this deployment.",
+            "type": "string"
+          },
+          "walletId": {
+            "description": "privy_earn: the Privy id of the owner's EVM wallet, the key of deposit and withdraw.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "network",
+          "asset",
+          "inVault",
+          "earnedTotal",
+          "userApyBps",
+          "appApyBps"
+        ],
+        "type": "object"
+      },
       "AffiliateCommission": {
         "properties": {
           "currency": {
@@ -2420,6 +4017,22 @@
         },
         "type": "object"
       },
+      "BuyerRememberToken": {
+        "properties": {
+          "locale": {
+            "description": "Language of a mailed code: pt-BR or en. Absent or unsupported → Accept-Language → pt-BR.\n",
+            "type": "string"
+          },
+          "rememberToken": {
+            "description": "The device token a remembered charge returned (ADR 0091).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rememberToken"
+        ],
+        "type": "object"
+      },
       "CLIProject": {
         "properties": {
           "machine": {
@@ -2544,6 +4157,33 @@
           "until",
           "totals",
           "invoiceIds"
+        ],
+        "type": "object"
+      },
+      "CatalogRead": {
+        "properties": {
+          "links": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "products": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "productsHasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "products",
+          "productsHasMore",
+          "links"
         ],
         "type": "object"
       },
@@ -2687,7 +4327,8 @@
               "pix",
               "card",
               "bank_transfer",
-              "crypto"
+              "crypto",
+              "moonpay"
             ],
             "type": "string"
           },
@@ -2701,6 +4342,10 @@
           },
           "rememberTextVersion": {
             "description": "The wording the payer saw — echo `remember.version` from the checkout read. What the server records as the version accepted.\n",
+            "type": "string"
+          },
+          "rememberToken": {
+            "description": "The device token this browser already holds (ADR 0091), sent with `remember` on a link session charge. When it belongs to the same buyer, that token is refreshed (profile and expiry) instead of a second one; otherwise it is left untouched and a new one is issued. Ignored on an invoice charge.\n",
             "type": "string"
           },
           "surface": {
@@ -2829,6 +4474,10 @@
             "description": "The checkout session's id.",
             "format": "uuid",
             "type": "string"
+          },
+          "moonpay": {
+            "$ref": "#/components/schemas/MoonPayCheckout",
+            "description": "The session's open MoonPay charge, so a reloaded page mounts the same widget."
           },
           "nextPollAfterMs": {
             "description": "How long to wait before reading again while a payment is in flight.",
@@ -3090,6 +4739,10 @@
             ],
             "type": "object"
           },
+          "moonpay": {
+            "$ref": "#/components/schemas/MoonPayCheckout",
+            "description": "The invoice's open MoonPay charge, so a reloaded page mounts the same widget. Absent when there is none.\n"
+          },
           "paymentMethod": {
             "description": "Method of the confirmed payment. Present only once the invoice is paid (it drives the shared receipt); absent otherwise.\n",
             "enum": [
@@ -3117,7 +4770,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -3126,8 +4779,7 @@
               "collection_unavailable",
               "country_mismatch",
               "invoice_not_payable",
-              "usage_needs_billing_cycle",
-              "usage_not_sold_by_link"
+              "usage_needs_billing_cycle"
             ],
             "type": "string"
           },
@@ -4539,7 +6191,7 @@
             ]
           },
           "choiceOptionIds": {
-            "description": "Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version. In preview (`multi_product_links`); 404 `link_choices_unavailable` otherwise.\n",
+            "description": "Makes a link the buyer picks one option from: two to ten price options, of this product or of others of the account, the first this product's, which the page opens on. Each must be on sale and charged upfront. Not with `productVersionId`: each choice follows its option's current version.\n",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -7254,7 +8906,7 @@
           },
           "crypto": {
             "$ref": "#/components/schemas/CryptoInstructions",
-            "description": "The Order's open crypto attempt (preview `crypto_payments`), so a buyer who resumes the session sees the same address and exact amount."
+            "description": "The Order's open crypto attempt, so a buyer who resumes the session sees the same address and exact amount."
           },
           "expiresAt": {
             "format": "date-time",
@@ -7262,6 +8914,10 @@
           },
           "legalSeller": {
             "$ref": "#/components/schemas/LegalSellerView"
+          },
+          "moonpay": {
+            "$ref": "#/components/schemas/MoonPayCheckout",
+            "description": "The Order's open MoonPay charge, so a buyer who resumes the session mounts the same widget."
           },
           "paymentOptions": {
             "items": {
@@ -7295,7 +8951,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -7304,8 +8960,7 @@
               "collection_unavailable",
               "country_mismatch",
               "invoice_not_payable",
-              "usage_needs_billing_cycle",
-              "usage_not_sold_by_link"
+              "usage_needs_billing_cycle"
             ],
             "type": "string"
           },
@@ -7658,6 +9313,28 @@
         "required": [
           "value",
           "delta"
+        ],
+        "type": "object"
+      },
+      "MoonPayCheckout": {
+        "additionalProperties": false,
+        "description": "A MoonPay Commerce charge for the Order's total. The page mounts MoonPay's widget on `chargeToken`; only MoonPay's webhook, read back by Infi, confirms the payment. Valid until `expiresAt`.\n",
+        "properties": {
+          "chargeToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paymentId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "chargeToken",
+          "expiresAt"
         ],
         "type": "object"
       },
@@ -8076,6 +9753,7 @@
               "crypto",
               "pix",
               "boleto",
+              "moonpay",
               null
             ],
             "type": [
@@ -8161,7 +9839,8 @@
               "bank_transfer",
               "crypto",
               "pix",
-              "boleto"
+              "boleto",
+              "moonpay"
             ],
             "type": "string"
           }
@@ -8719,7 +10398,8 @@
               "pix",
               "card",
               "bank_transfer",
-              "crypto"
+              "crypto",
+              "moonpay"
             ],
             "type": "string"
           },
@@ -9014,6 +10694,40 @@
         ],
         "type": "object"
       },
+      "PaymentLinkCreated": {
+        "additionalProperties": true,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "productId": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "token": {
+            "type": "string"
+          },
+          "url": {
+            "description": "The address to share.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "productId",
+          "token",
+          "active",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "PaymentLinkProduct": {
         "properties": {
           "billingCycle": {
@@ -9105,7 +10819,7 @@
         "type": "object"
       },
       "PaymentLinkRecovery": {
-        "description": "Cart recovery (preview cart_recovery; docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.\n",
+        "description": "Cart recovery (docs/state-machines/checkout.md). A buyer who typed an e-mail and left is reminded an hour later and once more before the checkout expires, the second time with `couponId`.\n",
         "properties": {
           "couponId": {
             "description": "The coupon the second reminder offers.",
@@ -9268,7 +10982,7 @@
             "$ref": "#/components/schemas/CheckoutTotals"
           },
           "unavailableReason": {
-            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. `usage_not_sold_by_link`: a usage option on an account that does not sell usage by link (preview `usage_links`). Every sale is the UK Ltd's (ADR 0072).\n",
+            "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
             "enum": [
               "product_not_available",
               "buyer_country_required",
@@ -9277,8 +10991,7 @@
               "collection_unavailable",
               "country_mismatch",
               "invoice_not_payable",
-              "usage_needs_billing_cycle",
-              "usage_not_sold_by_link"
+              "usage_needs_billing_cycle"
             ],
             "type": "string"
           },
@@ -9420,6 +11133,205 @@
         },
         "required": [
           "paymentMethods"
+        ],
+        "type": "object"
+      },
+      "PaymentRequest": {
+        "properties": {
+          "amount": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currency": {
+            "enum": [
+              "USD"
+            ],
+            "type": "string"
+          },
+          "customerEmail": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "description": "Per Account; shown as COB-0001",
+            "type": "integer"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "payment": {
+            "nullable": true,
+            "properties": {
+              "asset": {
+                "nullable": true,
+                "type": "string"
+              },
+              "network": {
+                "nullable": true,
+                "type": "string"
+              },
+              "rail": {
+                "enum": [
+                  "crypto",
+                  "outside"
+                ],
+                "type": "string"
+              },
+              "txHash": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "rail"
+            ],
+            "type": "object"
+          },
+          "recurrence": {
+            "enum": [
+              "active",
+              "stopped"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "repeats": {
+            "type": "boolean"
+          },
+          "sentAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "paid",
+              "void"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "amount plus the cents tag: what the payer sends",
+            "type": "string"
+          },
+          "url": {
+            "description": "The payer page",
+            "type": "string"
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "code",
+          "url",
+          "customerName",
+          "customerEmail",
+          "service",
+          "amount",
+          "total",
+          "currency",
+          "dueOn",
+          "status",
+          "overdue",
+          "repeats",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "PaymentRequestInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "USD, at most 2 decimals; the final amount adds the cents tag",
+            "type": "string"
+          },
+          "customerEmail": {
+            "format": "email",
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "repeats": {
+            "description": "Opens the next request a month later, on the due date",
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "service",
+          "amount",
+          "dueOn"
+        ],
+        "type": "object"
+      },
+      "PaymentRequestList": {
+        "properties": {
+          "requests": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentRequest"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "properties": {
+              "overdue": {
+                "type": "string"
+              },
+              "receivedThisMonth": {
+                "type": "string"
+              },
+              "toReceive": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "toReceive",
+              "overdue",
+              "receivedThisMonth"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "requests",
+          "totals"
         ],
         "type": "object"
       },
@@ -9748,6 +11660,76 @@
           "createdAt",
           "defaultFor",
           "receives"
+        ],
+        "type": "object"
+      },
+      "PayoutStatus": {
+        "properties": {
+          "asOf": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "balances": {
+            "items": {
+              "properties": {
+                "available": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "held": {
+                  "type": "string"
+                },
+                "paid": {
+                  "type": "string"
+                },
+                "pending": {
+                  "type": "string"
+                },
+                "processing": {
+                  "type": "string"
+                },
+                "receivable": {
+                  "type": "string"
+                },
+                "releasable": {
+                  "type": "string"
+                },
+                "reserve": {
+                  "type": "string"
+                },
+                "review": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "available",
+                "pending",
+                "review",
+                "held",
+                "processing",
+                "paid",
+                "reserve",
+                "receivable"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "payouts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "balances",
+          "asOf",
+          "payouts"
         ],
         "type": "object"
       },
@@ -10575,7 +12557,7 @@
         "type": "object"
       },
       "PriceDimensions": {
-        "description": "Rates each value of one event metadata property on its own, e.g. tokens priced per AI model (preview `usage_dimensions`). Each listed value is rated alone, with its own tiers, and bills its own invoice line (\"Tokens · gpt-4o\"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line (\"Tokens · other\"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is \"1\", never \"1.0\").\n",
+        "description": "Rates each value of one event metadata property on its own, e.g. tokens priced per AI model. Each listed value is rated alone, with its own tiers, and bills its own invoice line (\"Tokens · gpt-4o\"). Usage whose value is not listed, or whose event lacks the property, is rated together at the price's own model and bills one line (\"Tokens · other\"). Late usage is priced on top of what its value already billed in its period. Not allowed on a `flat` price. A customer's rate card replaces the whole price, split included: that customer's usage bills on one line at the rate card. A plan's usage component cannot point at a split price. Values compare as the property's text (`1` is \"1\", never \"1.0\").\n",
         "properties": {
           "key": {
             "description": "The top-level `metadata` property of the usage events, e.g. `model`. Nested paths (`user.plan`) are not read, so `.` is refused.\n",
@@ -10644,7 +12626,7 @@
                 "$ref": "#/components/schemas/PriceDimensions"
               }
             ],
-            "description": "Splits the price by an event property. 403 `usage_dimensions_unavailable` until the Account has the `usage_dimensions` preview; 422 on `dimensions` when the split cannot be rated.\n"
+            "description": "Splits the price by an event property. 422 on `dimensions` when the split cannot be rated.\n"
           },
           "meterId": {
             "description": "The meter this price rates. Required and non-null — a price IS a meter rate. A flat recurring amount is not a price: it lives on the version's `basePrice` (ADR 0017 removed meterless prices). Must name a meter on the same product.\n",
@@ -10752,7 +12734,7 @@
             ]
           },
           "commitmentAmount": {
-            "description": "The least a usage or subscription option bills per period (#432), behind the `minimum_commitment` preview (403 `minimum_commitment_unavailable` without it). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and \"\" or \"0\" removes it.\n",
+            "description": "The least a usage or subscription option bills per period (#432). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and \"\" or \"0\" removes it.\n",
             "type": [
               "string",
               "null"
@@ -11626,7 +13608,7 @@
       },
       "PublicBankTransferPaymentOption": {
         "additionalProperties": false,
-        "description": "A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), behind the `cycle` preview, on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.\n",
+        "description": "A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.\n",
         "properties": {
           "flow": {
             "const": "bank_transfer",
@@ -11650,7 +13632,7 @@
       },
       "PublicCryptoPaymentOption": {
         "additionalProperties": false,
-        "description": "USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), behind the `crypto_payments` preview, on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.\n",
+        "description": "USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.\n",
         "properties": {
           "flow": {
             "const": "crypto_transfer",
@@ -11672,6 +13654,30 @@
         ],
         "type": "object"
       },
+      "PublicMoonPayPaymentOption": {
+        "additionalProperties": false,
+        "description": "A card or any token through MoonPay Commerce into BEINFI LTD's MoonPay wallet (moonpay-payment.md), on a one-off Order in USD. The charge answers with `moonpay`: the token MoonPay's checkout widget mounts on.\n",
+        "properties": {
+          "flow": {
+            "const": "moonpay_checkout",
+            "type": "string"
+          },
+          "method": {
+            "const": "moonpay",
+            "type": "string"
+          },
+          "provider": {
+            "const": "moonpay_commerce",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "provider",
+          "flow"
+        ],
+        "type": "object"
+      },
       "PublicPaymentOption": {
         "description": "Methods offered for this purchase: the UK Ltd's Stripe Elements (ADR 0072). Empty when acceptsPayments is false. Charge creation validates again.\n",
         "oneOf": [
@@ -11683,8 +13689,114 @@
           },
           {
             "$ref": "#/components/schemas/PublicCryptoPaymentOption"
+          },
+          {
+            "$ref": "#/components/schemas/PublicMoonPayPaymentOption"
           }
         ]
+      },
+      "PublicPaymentRequest": {
+        "properties": {
+          "currency": {
+            "enum": [
+              "USD"
+            ],
+            "type": "string"
+          },
+          "dueOn": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "merchant": {
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "slug"
+            ],
+            "type": "object"
+          },
+          "number": {
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "properties": {
+                "asset": {
+                  "enum": [
+                    "usdc",
+                    "usdt"
+                  ],
+                  "type": "string"
+                },
+                "networks": {
+                  "items": {
+                    "properties": {
+                      "address": {
+                        "type": "string"
+                      },
+                      "network": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "network",
+                      "address"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "asset",
+                "networks"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "paid",
+              "void"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "merchant",
+          "service",
+          "total",
+          "currency",
+          "dueOn",
+          "status",
+          "overdue",
+          "options"
+        ],
+        "type": "object"
       },
       "PublicPaymentStatus": {
         "additionalProperties": false,
@@ -12353,6 +14465,55 @@
         ],
         "type": "object"
       },
+      "ReceivingStatus": {
+        "properties": {
+          "registered": {
+            "type": "boolean"
+          },
+          "registration": {
+            "enum": [
+              "draft",
+              "kyc_pending",
+              "submitted",
+              "rejected",
+              "approved"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "registration",
+          "registered"
+        ],
+        "type": "object"
+      },
+      "RecognizedBuyer": {
+        "properties": {
+          "country": {
+            "description": "ISO 3166-1 alpha-2; only under text v2.",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "name": {
+            "description": "Only for a purchase remembered under text v2.",
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "taxId": {
+            "description": "CPF/CNPJ as typed; only under text v2.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "type": "object"
+      },
       "Refund": {
         "properties": {
           "amount": {
@@ -12439,6 +14600,73 @@
           "status",
           "currency",
           "amount"
+        ],
+        "type": "object"
+      },
+      "SalesSummary": {
+        "properties": {
+          "currencies": {
+            "items": {
+              "properties": {
+                "charged": {
+                  "description": "What buyers paid",
+                  "tax included.": null,
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "held": {
+                  "description": "The part of the net waiting for something before it accrues.",
+                  "type": "string"
+                },
+                "infiFee": {
+                  "type": "string"
+                },
+                "net": {
+                  "type": "string"
+                },
+                "refunded": {
+                  "type": "string"
+                },
+                "refunds": {
+                  "type": "integer"
+                },
+                "sales": {
+                  "type": "integer"
+                },
+                "tax": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "sales",
+                "charged",
+                "tax",
+                "infiFee",
+                "net",
+                "held",
+                "refunds",
+                "refunded"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "to": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "currencies"
         ],
         "type": "object"
       },
@@ -12989,6 +15217,9 @@
             "description": "Display name for the new tenant",
             "type": "string"
           },
+          "attribution": {
+            "$ref": "#/components/schemas/SignupAttribution"
+          },
           "country": {
             "description": "The business's country, ISO 3166-1 alpha-2. With the `signupDocuments` accepted, the new account is admitted to sell through the UK Ltd as it is created (ADR 0026, amended 2026-10-29); without them, or when the UK Ltd cannot take it yet, the country is kept on its application and it applies from the dashboard. A code under sanctions refuses the signup (409 `mor_sanctioned_country`).\n",
             "type": "string"
@@ -13190,6 +15421,49 @@
           "needsOnboarding",
           "memberships"
         ],
+        "type": "object"
+      },
+      "SignupAttribution": {
+        "description": "The ad click the dashboard kept from the landing page. Optional, read on live only: the first live account is reported to the ad platforms (Meta and Google Ads) as a signup, with the request's IP and user agent. Nothing here is stored. A value over 500 characters is dropped.\n",
+        "properties": {
+          "cta": {
+            "description": "The landing block the signup started from. `usd_account` (the dollar account's waitlist) is also reported as a lead.\n",
+            "type": "string"
+          },
+          "fbc": {
+            "description": "Meta's click id cookie (`_fbc`), or one built from `fbclid`.",
+            "type": "string"
+          },
+          "fbp": {
+            "description": "Meta's browser id cookie (`_fbp`).",
+            "type": "string"
+          },
+          "gbraid": {
+            "type": "string"
+          },
+          "gclid": {
+            "type": "string"
+          },
+          "landingUrl": {
+            "description": "The page the visitor first landed on.",
+            "type": "string"
+          },
+          "utmCampaign": {
+            "type": "string"
+          },
+          "utmContent": {
+            "type": "string"
+          },
+          "utmMedium": {
+            "type": "string"
+          },
+          "utmSource": {
+            "type": "string"
+          },
+          "wbraid": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "SignupDocument": {
@@ -15381,7 +17655,7 @@
             "type": "string"
           },
           "expiresAt": {
-            "description": "Credit only, behind the `expiring_credits` preview (#432; 403 `expiring_credits_unavailable` without it). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
+            "description": "Credit only (#432). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
             "format": "date-time",
             "type": [
               "string",
@@ -15654,8 +17928,12 @@
         "type": "object"
       },
       "WithdrawalWaiver": {
-        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other.\n",
+        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.\n",
         "properties": {
+          "summary": {
+            "description": "The short line beside the box (wd-v2 only).",
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -15705,6 +17983,650 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/v1/affiliate-programs": {
+      "get": {
+        "description": "The other businesses' programs this business joined as an affiliate, with its links to share. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_list_programs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "programs": {
+                      "items": {
+                        "$ref": "#/components/schemas/AffiliateMembership"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "programs"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The memberships"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List the programs this business promotes",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/affiliate-programs/commissions": {
+      "get": {
+        "description": "Newest first, with totals per currency. They are paid in this business's own payouts. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_list_earned_commissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "commissions": {
+                      "items": {
+                        "$ref": "#/components/schemas/AffiliateCommissionLine"
+                      },
+                      "type": "array"
+                    },
+                    "totals": {
+                      "items": {
+                        "$ref": "#/components/schemas/AffiliateCommissionTotal"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "commissions",
+                    "totals"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The commissions"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List commissions earned as an affiliate",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/affiliate-programs/{slug}/apply": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "slug",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "By the store slug. With auto approval the business is active at once and gets its links; with manual approval it waits for the store. Applying again returns the same membership. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_apply",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AffiliateMembership"
+                }
+              }
+            },
+            "description": "The membership"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Apply to another business's affiliate program",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/affiliates": {
+      "get": {
+        "description": "Newest first, with code, status, rate, clicks and referred sales, and how many are in each status. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_list",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "$ref": "#/components/schemas/AffiliateStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "affiliates": {
+                      "items": {
+                        "$ref": "#/components/schemas/StoreAffiliate"
+                      },
+                      "type": "array"
+                    },
+                    "counts": {
+                      "additionalProperties": {
+                        "type": "integer"
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "affiliates",
+                    "counts"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The affiliates"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List affiliates",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/affiliates/commissions": {
+      "get": {
+        "description": "One row per sale, newest first, with totals per currency. `affiliateId` narrows it to one affiliate. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_list_commissions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "affiliateId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "commissions": {
+                      "items": {
+                        "$ref": "#/components/schemas/AffiliateCommissionLine"
+                      },
+                      "type": "array"
+                    },
+                    "totals": {
+                      "items": {
+                        "$ref": "#/components/schemas/AffiliateCommissionTotal"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "commissions",
+                    "totals"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The commissions"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List what sales paid affiliates",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/affiliates/program": {
+      "get": {
+        "description": "Whether the program is open, the default commission, the per-product rates, the cookie window, auto or manual approval and whether renewals earn. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_get_program",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AffiliateProgram"
+                }
+              }
+            },
+            "description": "The program"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read the affiliate program",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      },
+      "put": {
+        "description": "`enabled` opens it: other Infi businesses may apply and `?aff=` links count. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_set_program",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AffiliateProgram"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AffiliateProgram"
+                }
+              }
+            },
+            "description": "The program as stored"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Replace the affiliate program",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/affiliates/{affiliateId}": {
+      "get": {
+        "description": "One affiliate of the business and the paid orders their links brought, latest first. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/StoreAffiliate"
+                    },
+                    {
+                      "properties": {
+                        "referrals": {
+                          "items": {
+                            "$ref": "#/components/schemas/AffiliateReferral"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "required": [
+                        "referrals"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "The affiliate"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Get an affiliate",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "affiliateId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "/v1/affiliates/{affiliateId}/commission": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "affiliateId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "Gives one affiliate their own rate instead of the program's, or `null` to return them to the program's. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_set_commission",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "commission": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/AffiliateCommission"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "commission"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAffiliate"
+                }
+              }
+            },
+            "description": "The affiliate"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Set an affiliate's own rate",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/affiliates/{affiliateId}/decision": {
+      "parameters": [
+        {
+          "in": "path",
+          "name": "affiliateId",
+          "required": true,
+          "schema": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "description": "`approve` makes a pending, rejected or disabled affiliate active; `reject` refuses a pending application; `disable` stops an active one earning. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "affiliates_decide",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "approve",
+                      "reject",
+                      "disable"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "action"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreAffiliate"
+                }
+              }
+            },
+            "description": "The affiliate"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Decide on an affiliate",
+        "tags": [
+          "affiliates"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/catalog": {
+      "get": {
+        "description": "The business's products with their price options (the first 100; `productsHasMore` says when there are more) and its payment links. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "catalog_read",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogRead"
+                }
+              }
+            },
+            "description": "The catalog as it stands"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read the catalog",
+        "tags": [
+          "catalog"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "config:read"
+      }
+    },
     "/v1/checkouts": {
       "post": {
         "description": "Enrolls the customer on the product by `customer.externalId` and opens the product's invoice for them, as `POST /billing/products/{productID}/invoices` does, without mailing anyone. Send the buyer to `url`, the hosted pay page, then read the result with `checkouts_get` or a webhook. `amount` and `currency` override the product's published price; without a price on the product, `amount` is required. The `Idempotency-Key` makes a retry answer the same checkout.\n",
@@ -16442,6 +19364,93 @@
         "x-infi-scope": "customers:write"
       }
     },
+    "/v1/customers/leads": {
+      "post": {
+        "description": "A customer with no purchase, invoice or enrollment: a lead. The same `externalId` is the same customer. To enroll a customer on a product use `customers_create`. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "customers_create_lead",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "country": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "email": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "externalId": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "phone": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "externalId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                }
+              }
+            },
+            "description": "The customer"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Create a customer without a product",
+        "tags": [
+          "customers"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "customers:write"
+      }
+    },
     "/v1/customers/{customerId}": {
       "get": {
         "operationId": "customers_get",
@@ -16763,6 +19772,91 @@
         "x-infi-scope": "licenses:write"
       }
     },
+    "/v1/links": {
+      "post": {
+        "description": "A link anyone holding it can buy through: pinned to a published version (`productVersionId`), following a price option (`optionId`), or on the default version. Never both a version and an option. For one known buyer use `checkouts_create`. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "links_create",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "cancelUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "optionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productId": {
+                    "$ref": "#/components/schemas/ProductId"
+                  },
+                  "productVersionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "successUrl": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "productId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentLinkCreated"
+                }
+              }
+            },
+            "description": "The link"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Create a reusable checkout link for a product",
+        "tags": [
+          "links"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "links:write"
+      }
+    },
     "/v1/links/drafts/{draftKey}": {
       "get": {
         "description": "The read a chat card makes, with `hash`. A different hash answers 412 and the current draft.",
@@ -17037,6 +20131,62 @@
         "x-infi-scope": "payments:read"
       }
     },
+    "/v1/payments/summary": {
+      "get": {
+        "description": "Per currency: how many sales, what buyers paid, the tax inside it, Infi's fee, the net (`held` is the part waiting for something before it accrues) and what was refunded. `from` and `to` are UTC dates (`YYYY-MM-DD`), `to` excluded. Without them it is the last 30 days; at most 366 days. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "payments_summarize",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesSummary"
+                }
+              }
+            },
+            "description": "The sales of the period, per currency"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Sum up sales in a period",
+        "tags": [
+          "payments"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "payments:read"
+      }
+    },
     "/v1/payments/{paymentId}": {
       "get": {
         "description": "A payment of another account answers 404, as one that never existed.",
@@ -17085,6 +20235,39 @@
           }
         }
       ]
+    },
+    "/v1/payouts": {
+      "get": {
+        "description": "Per currency: available, pending, review, held, processing, paid, reserve and receivable, with the latest payouts. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "payouts_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayoutStatus"
+                }
+              }
+            },
+            "description": "Balances per currency and the latest payouts"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read what the business is owed and its latest payouts",
+        "tags": [
+          "payouts"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "account:admin"
+      }
     },
     "/v1/products/drafts/{draftKey}": {
       "get": {
@@ -17450,9 +20633,478 @@
         "x-infi-scope": "products:write"
       }
     },
+    "/v1/receiving": {
+      "get": {
+        "description": "Live sales and payouts open when Infi approves the registration. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "receiving_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivingStatus"
+                }
+              }
+            },
+            "description": "The registration status"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read where the business registration stands",
+        "tags": [
+          "receiving"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "account:admin"
+      }
+    },
+    "/v1/sites": {
+      "get": {
+        "description": "Name, address, whether each is live and its last deploy. An empty list when there is none yet. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_list",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List the sites of the business",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      },
+      "post": {
+        "description": "Replaces the previous version of the site. `site` is its name and subdomain, chosen on the first deploy; up to 10 sites per business. Read `sites_rules` first: files that break them are refused. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_deploy",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "files": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "content": {
+                          "type": "string"
+                        },
+                        "encoding": {
+                          "enum": [
+                            "utf8",
+                            "base64"
+                          ],
+                          "type": "string"
+                        },
+                        "path": {
+                          "maxLength": 200,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "content"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "site": {
+                    "maxLength": 63,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+                    "type": "string"
+                  },
+                  "spa": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "site",
+                  "files"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The deploy; 202 while it is still uploading"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Publish a static site from files",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/sites/from-template": {
+      "post": {
+        "description": "Publishes a template already selling the products of the business. On an existing site it replaces everything there. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_deploy_template",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "page": {
+                    "properties": {
+                      "sections": {
+                        "items": {
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "theme": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "sections"
+                    ],
+                    "type": "object"
+                  },
+                  "site": {
+                    "maxLength": 63,
+                    "minLength": 1,
+                    "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+                    "type": "string"
+                  },
+                  "template": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "site",
+                  "template"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The deploy; 202 while it is still uploading"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Publish a site from a template",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
+    "/v1/sites/rules": {
+      "get": {
+        "description": "What a site may hold. Read it before `sites_deploy`. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_rules",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read Infi's rules for a site",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/sites/templates": {
+      "get": {
+        "description": "Each template is a finished site that sells the products of the business through infi.js. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_templates",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "List the site templates",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      }
+    },
+    "/v1/sites/{site}/content": {
+      "get": {
+        "description": "The template, the page schema (theme fields and every section type) and the page. A site with files of its own has no page. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_get_content",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The answer"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Read a site's page and its schema",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:read"
+      },
+      "parameters": [
+        {
+          "in": "path",
+          "name": "site",
+          "required": true,
+          "schema": {
+            "maxLength": 63,
+            "minLength": 1,
+            "type": "string"
+          }
+        }
+      ],
+      "put": {
+        "description": "Send the whole page: a section left out is gone. Publishes the site again. Behind the `v1_mcp_parity` preview.\n",
+        "operationId": "sites_set_content",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "page": {
+                    "properties": {
+                      "sections": {
+                        "items": {
+                          "properties": {
+                            "type": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 20,
+                        "type": "array"
+                      },
+                      "theme": {
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "theme",
+                      "sections"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "page"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The deploy; 202 while it is still uploading"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          }
+        },
+        "summary": "Replace a template site's page",
+        "tags": [
+          "sites"
+        ],
+        "x-infi-facade": true,
+        "x-infi-scope": "billing:write"
+      }
+    },
     "/v1/subscriptions": {
       "get": {
-        "description": "The account's subscriptions, newest first, each with its payer, price option, amount and the period in course. Waits behind the `subscriptions_api` preview: an account without it answers 404 `subscriptions_api_not_available`.\n",
+        "description": "The account's subscriptions, newest first, each with its payer, price option, amount and the period in course.\n",
         "operationId": "subscriptions_list",
         "parameters": [
           {
@@ -18069,7 +21721,7 @@
       "name": "checkouts"
     },
     {
-      "description": "Public API (facade) subscriptions, read and changed by the merchant's server (preview subscriptions_api).",
+      "description": "Public API (facade) subscriptions, read and changed by the merchant's server.",
       "name": "subscriptions"
     },
     {
@@ -18077,7 +21729,27 @@
       "name": "webhooks"
     },
     {
-      "description": "The license API a merchant's app calls (ADR 0078), shaped like Lemon Squeezy's: activate, validate and deactivate a license key. Form-encoded or JSON bodies, snake_case fields. Accepts a publishable key (`pk_`, scope `licenses:write`) so it can ship inside a desktop app; only an `sk_` gets the buyer's name and e-mail back. No Idempotency-Key. In preview (ADR 0077).\n",
+      "description": "Public API (facade) static websites of the business, published from files or a template.",
+      "name": "sites"
+    },
+    {
+      "description": "Public API (facade) affiliate program of the business and the programs it promotes, with their commissions.",
+      "name": "affiliates"
+    },
+    {
+      "description": "Public API (facade) catalog read, the products with their price options and the payment links.",
+      "name": "catalog"
+    },
+    {
+      "description": "Public API (facade) payout status, what the business is owed and its latest payouts.",
+      "name": "payouts"
+    },
+    {
+      "description": "Public API (facade) business registration status, which opens live sales and payouts.",
+      "name": "receiving"
+    },
+    {
+      "description": "The license API a merchant's app calls (ADR 0078), shaped like Lemon Squeezy's: activate, validate and deactivate a license key. Form-encoded or JSON bodies, snake_case fields. Accepts a publishable key (`pk_`, scope `licenses:write`) so it can ship inside a desktop app; only an `sk_` gets the buyer's name and e-mail back. No Idempotency-Key.\n",
       "name": "licenses"
     }
   ]
