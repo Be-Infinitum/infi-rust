@@ -542,1072 +542,6 @@ pub struct AccountReservesReleasesItem {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWallet {
-    pub addresses: Vec<AccountWalletAddressesItem>,
-    /// Whether the Account is a person (CPF) or a business (CNPJ), read from its payout identity; null for a foreign tax id or no identity.
-    #[serde(default)]
-    pub holder: Option<AccountWalletHolder>,
-    #[serde(rename = "linkedAt")]
-    pub linked_at: String,
-    /// The EVM wallet's origin
-    pub origin: AccountWalletOrigin,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletAddressesItem {
-    pub address: String,
-    pub family: AccountWalletAddressesItemFamily,
-    pub networks: Vec<String>,
-    pub origin: AccountWalletAddressesItemOrigin,
-    /// The Privy wallet id of this address, which the browser needs to ask Privy to pay a send's network fee in the stablecoin. Null for a wallet linked before it was stored and not read since.
-    #[serde(rename = "privyWalletId", default)]
-    pub privy_wallet_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletAddressesItemFamily {
-    #[default]
-    #[serde(rename = "evm")]
-    Evm,
-    #[serde(rename = "solana")]
-    Solana,
-    #[serde(rename = "tron")]
-    Tron,
-    #[serde(rename = "bitcoin")]
-    Bitcoin,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletAddressesItemOrigin {
-    #[default]
-    #[serde(rename = "created")]
-    Created,
-    #[serde(rename = "imported")]
-    Imported,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletBalances {
-    /// The total in reais at the mid-market rate; null when no rate can be read.
-    #[serde(default)]
-    pub estimate: Option<AccountWalletBalancesEstimate>,
-    pub positions: Vec<AccountWalletBalancesPositionsItem>,
-    /// Decimal text in dollars: the sum of the positions that have one
-    #[serde(rename = "totalUsd")]
-    pub total_usd: String,
-}
-
-/// The total in reais at the mid-market rate; null when no rate can be read.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletBalancesEstimate {
-    pub amount: String,
-    #[serde(rename = "asOf")]
-    pub as_of: String,
-    pub currency: String,
-    pub rate: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletBalancesPositionsItem {
-    /// Decimal text in units of the asset
-    pub amount: String,
-    /// A symbol of the network's assets in GET /account/wallet/networks: usdt, usdc, eurc, cbbtc...
-    pub asset: String,
-    /// base, ethereum, bsc, polygon, arbitrum, solana or tron
-    pub network: String,
-    /// Decimal text in dollars: one each for a dollar stablecoin, the EUR→USD rate for EURC, 1Click's price for a BTC or ETH wrapper. Null when it cannot be priced now; then it is not in totalUsd.
-    #[serde(default)]
-    pub usd: Option<String>,
-}
-
-/// Whether the Account is a person (CPF) or a business (CNPJ), read from its payout identity; null for a foreign tax id or no identity.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletHolder {
-    #[default]
-    #[serde(rename = "personal")]
-    Personal,
-    #[serde(rename = "business")]
-    Business,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestAccount {
-    /// The wallet's linked EVM address: the Hyperliquid account
-    pub address: String,
-    /// The person approved Infi's builder fee up to the ceiling that covers both fees
-    #[serde(rename = "feeApproved")]
-    pub fee_approved: bool,
-    #[serde(rename = "maxFeeRate")]
-    pub max_fee_rate: String,
-    pub orders: Vec<AccountWalletInvestAccountOrdersItem>,
-    /// One entry for the main dex (`dex` empty) and one for each HIP-3 dex Infi lists
-    pub perps: Vec<AccountWalletInvestAccountPerpsItem>,
-    pub spot: Vec<AccountWalletInvestAccountSpotItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestAccountOrdersItem {
-    pub id: i64,
-    pub market: String,
-    pub price: String,
-    pub side: AccountWalletInvestAccountOrdersItemSide,
-    pub size: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestAccountOrdersItemSide {
-    #[default]
-    #[serde(rename = "buy")]
-    Buy,
-    #[serde(rename = "sell")]
-    Sell,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestAccountPerpsItem {
-    #[serde(rename = "accountValue")]
-    pub account_value: String,
-    pub dex: String,
-    pub positions: Vec<AccountWalletInvestAccountPerpsItemPositionsItem>,
-    pub withdrawable: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestAccountPerpsItemPositionsItem {
-    #[serde(rename = "entryPrice")]
-    pub entry_price: String,
-    pub leverage: i64,
-    #[serde(rename = "liquidationPrice", default)]
-    pub liquidation_price: Option<String>,
-    #[serde(rename = "marginMode")]
-    pub margin_mode: AccountWalletInvestAccountPerpsItemPositionsItemMarginMode,
-    #[serde(rename = "marginUsed")]
-    pub margin_used: String,
-    pub market: String,
-    #[serde(rename = "positionValue")]
-    pub position_value: String,
-    pub side: AccountWalletInvestAccountPerpsItemPositionsItemSide,
-    pub size: String,
-    #[serde(rename = "unrealizedPnl")]
-    pub unrealized_pnl: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestAccountPerpsItemPositionsItemMarginMode {
-    #[default]
-    #[serde(rename = "cross")]
-    Cross,
-    #[serde(rename = "isolated")]
-    Isolated,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestAccountPerpsItemPositionsItemSide {
-    #[default]
-    #[serde(rename = "long")]
-    Long,
-    #[serde(rename = "short")]
-    Short,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestAccountSpotItem {
-    pub coin: String,
-    pub hold: String,
-    pub total: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestCandles {
-    pub candles: Vec<AccountWalletInvestCandlesCandlesItem>,
-    /// The interval the server picked for the range
-    pub interval: String,
-    pub market: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestCandlesCandlesItem {
-    pub c: String,
-    pub h: String,
-    pub l: String,
-    pub o: String,
-    /// Open time, milliseconds since the epoch
-    pub t: i64,
-    /// Volume in the market's units
-    pub v: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestIntent {
-    /// transfer and withdraw: USDC, at most 6 decimals
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<String>,
-    /// leverage: cross margin; isolated when absent
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cross: Option<bool>,
-    /// transfer
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<AccountWalletInvestIntentFrom>,
-    pub kind: AccountWalletInvestIntentKind,
-    /// leverage (required); an order may state it to be checked against the cap
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub leverage: Option<i64>,
-    /// a limit order: a price the market takes (5 significant figures)
-    #[serde(
-        rename = "limitPrice",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub limit_price: Option<String>,
-    /// order, close, cancel and leverage
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub market: Option<String>,
-    /// cancel
-    #[serde(rename = "orderId", default, skip_serializing_if = "Option::is_none")]
-    pub order_id: Option<i64>,
-    /// order
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub side: Option<AccountWalletInvestIntentSide>,
-    /// order: in the market's units, with at most its sizeDecimals
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<String>,
-    /// transfer
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub to: Option<AccountWalletInvestIntentTo>,
-    /// order
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub r#type: Option<AccountWalletInvestIntentType>,
-}
-
-/// transfer
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestIntentFrom {
-    #[default]
-    #[serde(rename = "spot")]
-    Spot,
-    #[serde(rename = "perp")]
-    Perp,
-    #[serde(rename = "xyz")]
-    Xyz,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestIntentKind {
-    #[default]
-    #[serde(rename = "approve_fee")]
-    ApproveFee,
-    #[serde(rename = "order")]
-    Order,
-    #[serde(rename = "close")]
-    Close,
-    #[serde(rename = "cancel")]
-    Cancel,
-    #[serde(rename = "leverage")]
-    Leverage,
-    #[serde(rename = "transfer")]
-    Transfer,
-    #[serde(rename = "withdraw")]
-    Withdraw,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// order
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestIntentSide {
-    #[default]
-    #[serde(rename = "buy")]
-    Buy,
-    #[serde(rename = "sell")]
-    Sell,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// transfer
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestIntentTo {
-    #[default]
-    #[serde(rename = "spot")]
-    Spot,
-    #[serde(rename = "perp")]
-    Perp,
-    #[serde(rename = "xyz")]
-    Xyz,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// order
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestIntentType {
-    #[default]
-    #[serde(rename = "market")]
-    Market,
-    #[serde(rename = "limit")]
-    Limit,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestMarket {
-    /// A Stock Token's contract on Robinhood Chain (lower case)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub address: Option<String>,
-    /// Volume of the last 24 hours, in dollars
-    #[serde(
-        rename = "dayVolumeUsd",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub day_volume_usd: Option<String>,
-    /// Present on a HIP-3 market
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dex: Option<String>,
-    /// Infi's builder fee on an order here, in tenths of a basis point (50 is 0.05%)
-    #[serde(rename = "feeTenthsBps")]
-    pub fee_tenths_bps: i64,
-    /// Hourly funding rate as a fraction (0.0000125 is 0.00125% an hour). Perpetuals only
-    #[serde(
-        rename = "fundingRate",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub funding_rate: Option<String>,
-    /// perp:BTC (main dex), xyz:TSLA (a HIP-3 dex), spot:HYPE, or stock:<address> (a Stock Token, by its contract address)
-    pub id: String,
-    #[serde(rename = "isolatedOnly")]
-    pub isolated_only: bool,
-    pub kind: AccountWalletInvestMarketKind,
-    /// The market's maximum under PULSE_HYPERLIQUID_MAX_LEVERAGE; 1 on spot
-    #[serde(rename = "maxLeverage")]
-    pub max_leverage: i64,
-    #[serde(rename = "minOrderUsd")]
-    pub min_order_usd: String,
-    /// A Stock Token's company or fund
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    /// Where the market trades: Hyperliquid, or Robinhood Chain for a Stock Token
-    pub network: AccountWalletInvestMarketNetwork,
-    /// Price 24 hours ago, decimal text in dollars. Absent when Hyperliquid gave none
-    #[serde(
-        rename = "prevDayPrice",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub prev_day_price: Option<String>,
-    /// Mid price, decimal text in dollars. A Stock Token's is one share: LI.FI's price of the raw token divided by its ScaledUI multiplier
-    pub price: String,
-    /// Most places an order size may have
-    #[serde(rename = "sizeDecimals")]
-    pub size_decimals: i64,
-    pub symbol: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestMarketKind {
-    #[default]
-    #[serde(rename = "perp")]
-    Perp,
-    #[serde(rename = "hip3")]
-    Hip3,
-    #[serde(rename = "spot")]
-    Spot,
-    #[serde(rename = "stock")]
-    Stock,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// Where the market trades: Hyperliquid, or Robinhood Chain for a Stock Token
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestMarketNetwork {
-    #[default]
-    #[serde(rename = "hyperliquid")]
-    Hyperliquid,
-    #[serde(rename = "robinhood")]
-    Robinhood,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestPrepared {
-    /// Hyperliquid's action, exactly as built; send it back unchanged
-    pub action: serde_json::Value,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    pub kind: String,
-    /// Milliseconds, strictly increasing per Account
-    pub nonce: i64,
-    /// What the review screen shows: market, side, type, size, price, notional, leverage, amount, destination, feeTenthsBps, reduceOnly
-    pub summary: serde_json::Value,
-    pub ticket: String,
-    /// EIP-712 payload for eth_signTypedData_v4 (domain Exchange/1337 for an order, cancel or leverage; HyperliquidSignTransaction for the person-signed actions)
-    #[serde(rename = "typedData")]
-    pub typed_data: serde_json::Value,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestResult {
-    #[serde(
-        rename = "averagePrice",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub average_price: Option<String>,
-    #[serde(
-        rename = "filledSize",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub filled_size: Option<String>,
-    pub kind: String,
-    #[serde(rename = "orderId", default, skip_serializing_if = "Option::is_none")]
-    pub order_id: Option<i64>,
-    /// partial: an order filled in part and the rest was dropped; resting: a limit order on the book; done: an action with no fill
-    pub status: AccountWalletInvestResultStatus,
-}
-
-/// partial: an order filled in part and the rest was dropped; resting: a limit order on the book; done: an action with no fill
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletInvestResultStatus {
-    #[default]
-    #[serde(rename = "filled")]
-    Filled,
-    #[serde(rename = "partial")]
-    Partial,
-    #[serde(rename = "resting")]
-    Resting,
-    #[serde(rename = "done")]
-    Done,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletInvestSubmit {
-    pub action: serde_json::Value,
-    pub nonce: i64,
-    /// The 65-byte hex the wallet returns (0x, r, s, v)
-    pub signature: String,
-    pub ticket: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletName {
-    /// As the family spells it: EVM lowercased
-    pub address: String,
-    pub family: AccountWalletNameFamily,
-    pub name: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletNameFamily {
-    #[default]
-    #[serde(rename = "evm")]
-    Evm,
-    #[serde(rename = "solana")]
-    Solana,
-    #[serde(rename = "tron")]
-    Tron,
-    #[serde(rename = "bitcoin")]
-    Bitcoin,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNames {
-    pub names: Vec<AccountWalletName>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworks {
-    pub networks: Vec<AccountWalletNetworksNetworksItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItem {
-    pub assets: Vec<AccountWalletNetworksNetworksItemAssetsItem>,
-    /// EVM networks only.
-    #[serde(rename = "chainId", default, skip_serializing_if = "Option::is_none")]
-    pub chain_id: Option<i64>,
-    pub explorer: AccountWalletNetworksNetworksItemExplorer,
-    pub family: AccountWalletNetworksNetworksItemFamily,
-    pub id: String,
-    pub label: String,
-    pub native: AccountWalletNetworksNetworksItemNative,
-    /// The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.
-    #[serde(rename = "priceFeed", default, skip_serializing_if = "Option::is_none")]
-    pub price_feed: Option<AccountWalletNetworksNetworksItemPriceFeed>,
-    /// What each wallet provider supports on the network, by provider name.
-    pub providers:
-        std::collections::HashMap<String, AccountWalletNetworksNetworksItemProvidersValue>,
-    /// The public RPC endpoint the dashboard reads the network through (balances and fee estimates). A JSON-RPC node; TronGrid for Tron.
-    #[serde(rename = "rpcUrl")]
-    pub rpc_url: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItemAssetsItem {
-    /// Contract on EVM and Tron, mint on Solana; empty for a native coin
-    pub contract: String,
-    pub decimals: i64,
-    /// The network's own coin
-    pub native: bool,
-    /// Lower case: usdt, usdc, eurc, pyusd, usde, dai, cbbtc, wbtc, weth; btc for Bitcoin's native coin
-    pub symbol: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItemExplorer {
-    pub address: String,
-    pub tx: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletNetworksNetworksItemFamily {
-    #[default]
-    #[serde(rename = "evm")]
-    Evm,
-    #[serde(rename = "solana")]
-    Solana,
-    #[serde(rename = "tron")]
-    Tron,
-    #[serde(rename = "bitcoin")]
-    Bitcoin,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItemNative {
-    pub decimals: i64,
-    pub symbol: String,
-}
-
-/// The Chainlink native/USD feed (dollars per native coin, 8 decimals) the dashboard prices a fee with. Absent where nothing needs a price.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItemPriceFeed {
-    pub contract: String,
-    /// Id of the network the feed contract is read on; not always the priced network (the TRX feed is read on polygon).
-    #[serde(rename = "readOn")]
-    pub read_on: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletNetworksNetworksItemProvidersValue {
-    /// The provider's name of the network on this deployment.
-    pub chain: String,
-    /// The provider can charge the network fee in the stablecoin sent.
-    #[serde(rename = "feeInStable")]
-    pub fee_in_stable: bool,
-    /// The dashboard sends on this network through the provider; true when sendAssets is not empty.
-    pub send: bool,
-    /// Symbols (as in assets) the dashboard sends on this network through the provider; docs/state-machines/wallet-send.md says which a real transfer has verified. Empty on a sandbox deployment for a network the provider has no test chain for.
-    #[serde(rename = "sendAssets")]
-    pub send_assets: Vec<String>,
-    /// How the dashboard sends through the provider. transfer: the provider builds and broadcasts the transfer. raw_sign: the dashboard builds the transaction, the provider signs its hash and the dashboard broadcasts it (Bitcoin).
-    #[serde(rename = "sendMode")]
-    pub send_mode: AccountWalletNetworksNetworksItemProvidersValueSendMode,
-}
-
-/// How the dashboard sends through the provider. transfer: the provider builds and broadcasts the transfer. raw_sign: the dashboard builds the transaction, the provider signs its hash and the dashboard broadcasts it (Bitcoin).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletNetworksNetworksItemProvidersValueSendMode {
-    #[default]
-    #[serde(rename = "transfer")]
-    Transfer,
-    #[serde(rename = "raw_sign")]
-    RawSign,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// The EVM wallet's origin
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletOrigin {
-    #[default]
-    #[serde(rename = "created")]
-    Created,
-    #[serde(rename = "imported")]
-    Imported,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletScreening {
-    pub status: AccountWalletScreeningStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletScreeningStatus {
-    #[default]
-    #[serde(rename = "clear")]
-    Clear,
-    #[serde(rename = "blocked")]
-    Blocked,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletStockAccount {
-    pub address: String,
-    /// ETH on Robinhood Chain: the network fee
-    pub eth: String,
-    pub holdings: Vec<AccountWalletStockAccountHoldingsItem>,
-    /// USDG on Robinhood Chain, in dollars
-    pub usdg: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletStockAccountHoldingsItem {
-    pub market: String,
-    /// Dollars per share
-    pub price: String,
-    /// Shares, the ScaledUI multiplier applied
-    pub shares: String,
-    pub symbol: String,
-    #[serde(rename = "valueUsd")]
-    pub value_usd: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletStockIntent {
-    /// sell: the whole balance (the raw balance, so nothing is left behind)
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub all: Option<bool>,
-    /// buy: USDG to spend (at most 6 decimals, at least 1); sell: shares
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<String>,
-    pub market: String,
-    pub side: AccountWalletStockIntentSide,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletStockIntentSide {
-    #[default]
-    #[serde(rename = "buy")]
-    Buy,
-    #[serde(rename = "sell")]
-    Sell,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletStockQuote {
-    pub blockers: Vec<AccountWalletStockQuoteBlockersItem>,
-    #[serde(rename = "feeBps")]
-    pub fee_bps: i64,
-    /// Infi's 0.5%, in USDG
-    #[serde(rename = "feeUsd")]
-    pub fee_usd: String,
-    pub market: String,
-    /// buy: the least shares at the 1% slippage
-    #[serde(rename = "minShares", default, skip_serializing_if = "Option::is_none")]
-    pub min_shares: Option<String>,
-    /// sell: the least USDG at the 1% slippage
-    #[serde(rename = "minUsdg", default, skip_serializing_if = "Option::is_none")]
-    pub min_usdg: Option<String>,
-    #[serde(rename = "networkFeeEth")]
-    pub network_fee_eth: String,
-    #[serde(
-        rename = "networkFeeUsd",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub network_fee_usd: Option<String>,
-    /// Dollars per share, every fee included
-    pub price: String,
-    /// sell: the USDG expected, fees taken
-    #[serde(
-        rename = "receiveUsdg",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub receive_usdg: Option<String>,
-    /// buy: the shares expected; sell: the shares given
-    pub shares: String,
-    pub side: AccountWalletStockQuoteSide,
-    /// buy: the USDG spent, Infi's fee included
-    #[serde(rename = "spendUsdg", default, skip_serializing_if = "Option::is_none")]
-    pub spend_usdg: Option<String>,
-    /// Empty when a blocker is present. Sign and send in order on chainId 4663.
-    pub transactions: Vec<AccountWalletStockQuoteTransactionsItem>,
-    pub venue: String,
-    /// 0x's own fee, when it takes one
-    #[serde(
-        rename = "venueFeeUsd",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub venue_fee_usd: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletStockQuoteBlockersItem {
-    #[default]
-    #[serde(rename = "usdg")]
-    Usdg,
-    #[serde(rename = "gas")]
-    Gas,
-    #[serde(rename = "shares")]
-    Shares,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletStockQuoteSide {
-    #[default]
-    #[serde(rename = "buy")]
-    Buy,
-    #[serde(rename = "sell")]
-    Sell,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletStockQuoteTransactionsItem {
-    #[serde(rename = "chainId")]
-    pub chain_id: i64,
-    pub data: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub gas: Option<String>,
-    pub kind: AccountWalletStockQuoteTransactionsItemKind,
-    pub to: String,
-    pub value: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletStockQuoteTransactionsItemKind {
-    #[default]
-    #[serde(rename = "approve")]
-    Approve,
-    #[serde(rename = "swap")]
-    Swap,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwap {
-    /// Decimal text in the origin asset's units
-    #[serde(rename = "amountIn")]
-    pub amount_in: String,
-    /// The exact smallest-unit integer the transfer to depositAddress must carry
-    #[serde(rename = "amountInRaw")]
-    pub amount_in_raw: String,
-    /// What the route delivered, once it did
-    #[serde(rename = "amountOut", default)]
-    pub amount_out: Option<String>,
-    #[serde(rename = "amountOutQuoted")]
-    pub amount_out_quoted: String,
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    /// On the origin network. The screen checks it against what the route showed before the person signs.
-    #[serde(rename = "depositAddress")]
-    pub deposit_address: String,
-    #[serde(rename = "depositTxHash", default)]
-    pub deposit_tx_hash: Option<String>,
-    #[serde(rename = "destinationTxHash", default)]
-    pub destination_tx_hash: Option<String>,
-    /// The deposit address stops being safe to use after this
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    #[serde(rename = "fromAsset")]
-    pub from_asset: String,
-    #[serde(rename = "fromNetwork")]
-    pub from_network: String,
-    pub id: String,
-    #[serde(rename = "infiFee")]
-    pub infi_fee: AccountWalletSwapInfiFee,
-    #[serde(rename = "minAmountOut")]
-    pub min_amount_out: String,
-    /// The Account's wallet address on the destination network's family
-    pub recipient: String,
-    /// The Account's wallet address on the origin network's family
-    #[serde(rename = "refundTo")]
-    pub refund_to: String,
-    /// What the route sent back to refundTo, in the origin asset's units
-    #[serde(rename = "refundedAmount", default)]
-    pub refunded_amount: Option<String>,
-    /// quoted: waiting for the person's deposit. awaiting_deposit: the hash was reported, the route has not confirmed it. processing: the route has the deposit. completed and refunded are final. failed: the route reports an error, a refund is expected (not final). expired: the deadline passed with no deposit; a late deposit the route still sees moves it to processing.
-    pub status: AccountWalletSwapStatus,
-    #[serde(rename = "toAsset")]
-    pub to_asset: String,
-    #[serde(rename = "toNetwork")]
-    pub to_network: String,
-    #[serde(rename = "updatedAt")]
-    pub updated_at: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapAsset {
-    /// usdt, usdc or btc
-    pub asset: String,
-    pub decimals: i64,
-    /// The network's own coin (Bitcoin's BTC)
-    pub native: bool,
-    /// A network id of GET /account/wallet/networks
-    pub network: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapFee {
-    pub amount: String,
-    pub asset: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapInfiFee {
-    /// That share of the amount in, decimal text in the origin asset's units
-    pub amount: String,
-    pub asset: String,
-    /// What the person pays Infi, in basis points of the amount in
-    pub bps: i64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapPairs {
-    pub destinations: Vec<AccountWalletSwapAsset>,
-    pub origins: Vec<AccountWalletSwapAsset>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapQuote {
-    /// Decimal text in the origin asset's units
-    #[serde(rename = "amountIn")]
-    pub amount_in: String,
-    /// What the person receives, after every fee, in the destination asset's units
-    #[serde(rename = "amountOut")]
-    pub amount_out: String,
-    /// How long to treat this quote as fresh; a firm quote's real deadline is the swap's
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    #[serde(rename = "fromAsset")]
-    pub from_asset: String,
-    #[serde(rename = "fromNetwork")]
-    pub from_network: String,
-    #[serde(rename = "infiFee")]
-    pub infi_fee: AccountWalletSwapInfiFee,
-    /// The least they receive after the 1% slippage tolerance
-    #[serde(rename = "minAmountOut")]
-    pub min_amount_out: String,
-    /// The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.
-    #[serde(rename = "routeFee")]
-    pub route_fee: AccountWalletSwapQuoteRouteFee,
-    /// Seconds after the deposit confirms
-    #[serde(rename = "timeEstimateSeconds")]
-    pub time_estimate_seconds: i64,
-    #[serde(rename = "toAsset")]
-    pub to_asset: String,
-    #[serde(rename = "toNetwork")]
-    pub to_network: String,
-}
-
-/// The route's own fees, null where it did not say. `withdraw` is already taken out of amountOut.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapQuoteRouteFee {
-    pub refund: AccountWalletSwapFee,
-    pub withdraw: AccountWalletSwapFee,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwapRequest {
-    /// Decimal text in units of the origin asset
-    pub amount: String,
-    #[serde(rename = "fromAsset")]
-    pub from_asset: String,
-    #[serde(rename = "fromNetwork")]
-    pub from_network: String,
-    #[serde(rename = "toAsset")]
-    pub to_asset: String,
-    #[serde(rename = "toNetwork")]
-    pub to_network: String,
-}
-
-/// quoted: waiting for the person's deposit. awaiting_deposit: the hash was reported, the route has not confirmed it. processing: the route has the deposit. completed and refunded are final. failed: the route reports an error, a refund is expected (not final). expired: the deadline passed with no deposit; a late deposit the route still sees moves it to processing.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletSwapStatus {
-    #[default]
-    #[serde(rename = "quoted")]
-    Quoted,
-    #[serde(rename = "awaiting_deposit")]
-    AwaitingDeposit,
-    #[serde(rename = "processing")]
-    Processing,
-    #[serde(rename = "completed")]
-    Completed,
-    #[serde(rename = "refunded")]
-    Refunded,
-    #[serde(rename = "failed")]
-    Failed,
-    #[serde(rename = "expired")]
-    Expired,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletSwaps {
-    pub items: Vec<AccountWalletSwap>,
-    #[serde(rename = "nextCursor", default)]
-    pub next_cursor: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletTransactions {
-    pub items: Vec<AccountWalletTransactionsItemsItem>,
-    #[serde(rename = "nextCursor", default)]
-    pub next_cursor: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletTransactionsItemsItem {
-    /// Decimal text in units of the asset
-    pub amount: String,
-    pub asset: String,
-    pub counterparty: AccountWalletTransactionsItemsItemCounterparty,
-    pub direction: AccountWalletTransactionsItemsItemDirection,
-    pub id: String,
-    /// `deposit`, `withdrawal` or `payout`; open: onramp, yield_earned and payment_request join later.
-    pub kind: String,
-    pub network: String,
-    #[serde(rename = "occurredAt")]
-    pub occurred_at: String,
-    #[serde(rename = "txHash")]
-    pub tx_hash: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletTransactionsItemsItemCounterparty {
-    pub address: String,
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletTransactionsItemsItemDirection {
-    #[default]
-    #[serde(rename = "in")]
-    In,
-    #[serde(rename = "out")]
-    Out,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletYield {
-    pub positions: Vec<AccountWalletYieldPosition>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AccountWalletYieldPosition {
-    /// What the app keeps a year, in basis points; zero when none.
-    #[serde(rename = "appApyBps")]
-    pub app_apy_bps: i64,
-    /// The token, upper case (USDC, USDT).
-    pub asset: String,
-    /// aave: the token contract (approve target's token).
-    #[serde(
-        rename = "assetContract",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub asset_contract: Option<String>,
-    /// aave: the chain id (42161 for Arbitrum).
-    #[serde(rename = "chainId", default, skip_serializing_if = "Option::is_none")]
-    pub chain_id: Option<i64>,
-    /// What the position made so far: its value minus what was put in, net of what was taken out. Never negative. Null when the venue gives no history (aave).
-    #[serde(rename = "earnedTotal", default)]
-    pub earned_total: Option<String>,
-    /// What the wallet has in the venue now, in the asset's units.
-    #[serde(rename = "inVault")]
-    pub in_vault: String,
-    /// The network the position is on (base, arbitrum).
-    pub network: String,
-    /// aave: the Aave v3 Pool the owner supplies to and withdraws from.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pool: Option<String>,
-    pub provider: AccountWalletYieldPositionProvider,
-    /// aave: the aToken whose balance is the position.
-    #[serde(
-        rename = "receiptToken",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub receipt_token: Option<String>,
-    /// What the owner earns a year, in basis points.
-    #[serde(rename = "userApyBps")]
-    pub user_apy_bps: i64,
-    /// privy_earn: the Privy Earn vault of this deployment.
-    #[serde(rename = "vaultId", default, skip_serializing_if = "Option::is_none")]
-    pub vault_id: Option<String>,
-    /// privy_earn: the Privy id of the owner's EVM wallet, the key of deposit and withdraw.
-    #[serde(rename = "walletId", default, skip_serializing_if = "Option::is_none")]
-    pub wallet_id: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountWalletYieldPositionProvider {
-    #[default]
-    #[serde(rename = "privy_earn")]
-    PrivyEarn,
-    #[serde(rename = "aave")]
-    Aave,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AffiliateCommission {
     /// Fixed only: the sale currency it applies to; a sale in another currency earns nothing fixed
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1700,6 +634,30 @@ pub enum AffiliateCommissionType {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
+}
+
+/// One affiliate and the paid orders their links brought. `referrals` is the list of orders, not the count StoreAffiliate carries.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AffiliateDetail {
+    #[serde(rename = "appliedAt")]
+    pub applied_at: String,
+    pub clicks: i64,
+    /// The ?aff= value
+    pub code: String,
+    /// The affiliate's own rate; null follows the program's
+    #[serde(default)]
+    pub commission: Option<AffiliateCommission>,
+    #[serde(rename = "decidedAt", default, skip_serializing_if = "Option::is_none")]
+    pub decided_at: Option<String>,
+    #[serde(rename = "effectiveCommission")]
+    pub effective_commission: AffiliateCommission,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    pub id: String,
+    pub name: String,
+    pub referrals: Vec<AffiliateReferral>,
+    pub slug: String,
+    pub status: AffiliateStatus,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1827,29 +785,6 @@ pub enum AffiliatesDecideRequestAction {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AffiliatesGetResponse {
-    #[serde(rename = "appliedAt")]
-    pub applied_at: String,
-    pub clicks: i64,
-    /// The ?aff= value
-    pub code: String,
-    /// The affiliate's own rate; null follows the program's
-    #[serde(default)]
-    pub commission: Option<AffiliateCommission>,
-    #[serde(rename = "decidedAt", default, skip_serializing_if = "Option::is_none")]
-    pub decided_at: Option<String>,
-    #[serde(rename = "effectiveCommission")]
-    pub effective_commission: AffiliateCommission,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
-    pub id: String,
-    pub name: String,
-    pub referrals: Vec<AffiliateReferral>,
-    pub slug: String,
-    pub status: AffiliateStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct AffiliatesListCommissionsResponse {
     pub commissions: Vec<AffiliateCommissionLine>,
     pub totals: Vec<AffiliateCommissionTotal>,
@@ -1876,24 +811,6 @@ pub struct AffiliatesListResponse {
 pub struct AffiliatesSetCommissionRequest {
     #[serde(default)]
     pub commission: Option<AffiliateCommission>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct AmendmentTerms {
-    /// Recurring price; absent when usage only.
-    #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
-    /// Minimum per period; absent when none.
-    #[serde(
-        rename = "commitmentAmount",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub commitment_amount: Option<String>,
-    pub currency: String,
-    #[serde(rename = "productVersionId")]
-    pub product_version_id: String,
-    pub version: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -2105,48 +1022,6 @@ pub enum AppearanceValueSource {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
-}
-
-/// BEINFI LTD's Wise account in one currency; only the fields that currency uses are set.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct BankTransferAccount {
-    #[serde(rename = "accountHolder")]
-    pub account_holder: String,
-    #[serde(
-        rename = "accountNumber",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub account_number: Option<String>,
-    #[serde(
-        rename = "bankAddress",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub bank_address: Option<String>,
-    #[serde(rename = "bankName", default, skip_serializing_if = "Option::is_none")]
-    pub bank_name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub iban: Option<String>,
-    #[serde(
-        rename = "routingNumber",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub routing_number: Option<String>,
-    #[serde(rename = "sortCode", default, skip_serializing_if = "Option::is_none")]
-    pub sort_code: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub swift: Option<String>,
-}
-
-/// What the buyer's bank needs. The amount is exact, to the cent: Infi recognises the transfer by it. The reference helps staff when a transfer arrives off by a cent.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct BankTransferInstructions {
-    pub account: BankTransferAccount,
-    pub amount: String,
-    pub currency: String,
-    pub reference: String,
 }
 
 /// The tenant's collection switches.
@@ -2444,7 +1319,7 @@ pub struct CheckoutChargeRequest {
     #[serde(rename = "autoTopup", default, skip_serializing_if = "Option::is_none")]
     pub auto_topup: Option<bool>,
     pub method: CheckoutChargeRequestMethod,
-    /// With `bank_transfer` or `crypto` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.
+    /// With `moonpay` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.
     #[serde(
         rename = "postalCode",
         default,
@@ -2487,10 +1362,6 @@ pub enum CheckoutChargeRequestMethod {
     Pix,
     #[serde(rename = "card")]
     Card,
-    #[serde(rename = "bank_transfer")]
-    BankTransfer,
-    #[serde(rename = "crypto")]
-    Crypto,
     #[serde(rename = "moonpay")]
     Moonpay,
     /// A value this version of the SDK does not know yet.
@@ -2571,9 +1442,6 @@ pub struct CheckoutInteractionSnapshot {
     /// Over what the buyer agrees to (who is paid, how much, in what currency, for what). Echo it on an action; a changed bargain is 409 `consent_changed`.
     #[serde(rename = "consentDigest")]
     pub consent_digest: String,
-    /// The session's open crypto payment, so a reloaded page shows where to send it again.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crypto: Option<CryptoInstructions>,
     /// The hosted page for the same link.
     #[serde(rename = "humanUrl")]
     pub human_url: String,
@@ -2757,19 +1625,9 @@ pub struct CheckoutSession {
         skip_serializing_if = "Option::is_none"
     )]
     pub auto_topup_available: Option<bool>,
-    /// The invoice's open bank transfer, so a reloaded page shows where to send the money again. Absent when there is none.
-    #[serde(
-        rename = "bankTransfer",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub bank_transfer: Option<BankTransferInstructions>,
     /// Compatibility projection derived from paymentOptions. Always present.
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
-    /// The invoice's open crypto payment, so a reloaded page shows where to send it again. Absent when there is none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crypto: Option<CryptoInstructions>,
     pub invoice: Invoice,
     #[serde(
         rename = "legalSeller",
@@ -2938,266 +1796,6 @@ pub enum CheckoutTotalsFinality {
     Provisional,
     #[serde(rename = "final")]
     Final,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// The claim flow's naming step. Both fields are optional and independent: a name alone derives the slug from it, a slug alone leaves the name as provisioned, neither leaves both alone.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ClaimTenantRequest {
-    /// Display name for the account, replacing `New app`.
-    #[serde(
-        rename = "accountName",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub account_name: Option<String>,
-    /// Lowercase alphanumeric words separated by single hyphens. Derived from `accountName` when omitted. Unique across the deployment — a slug already in use answers 409.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub slug: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ClaimTenantResponse {
-    /// Same vocabulary as session sync, and the two must agree. A claimed tenant is named, so this is `complete`. Untyped until now, which is how it went on emitting `integrate` after that step was deleted.
-    #[serde(rename = "onboardingStep")]
-    pub onboarding_step: ClaimTenantResponseOnboardingStep,
-    #[serde(rename = "productId", default, skip_serializing_if = "Option::is_none")]
-    pub product_id: Option<ProductId>,
-    #[serde(rename = "tenantId")]
-    pub tenant_id: AccountId,
-    #[serde(rename = "tenantSlug")]
-    pub tenant_slug: String,
-}
-
-/// Same vocabulary as session sync, and the two must agree. A claimed tenant is named, so this is `complete`. Untyped until now, which is how it went on emitting `integrate` after that step was deleted.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimTenantResponseOnboardingStep {
-    #[default]
-    #[serde(rename = "account")]
-    Account,
-    #[serde(rename = "complete")]
-    Complete,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ClaimableTenantCreateResponse {
-    #[serde(rename = "accountName")]
-    pub account_name: String,
-    /// Sample offer amount, present with `paymentLinkUrl`. A flat fee, or the per-request rate for `usage-saas`. Not a price of Infi.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<String>,
-    /// `sk_test_*`, returned once and never again.
-    #[serde(rename = "apiKeySecret")]
-    pub api_key_secret: String,
-    /// Present for `crm` (subscription) and `prepaid-ai-chat`.
-    #[serde(
-        rename = "billingCycle",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub billing_cycle: Option<ClaimableTenantCreateResponseBillingCycle>,
-    /// `{PULSE_APP_BASE_URL}/claim/{id}` — `https://app-sandbox.beinfi.com/claim/{id}` on the deployed sandbox.
-    #[serde(rename = "claimUrl")]
-    pub claim_url: String,
-    /// Currency of `amount`. Present with `paymentLinkUrl`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub currency: Option<String>,
-    /// When an unclaimed tenant is reclaimed and its `sk_test_` key revoked. 30 days out: claiming means signing in, which means leaving the editor, which is the one thing this door promises the developer they will not have to do — so the window has to outlive an absence (ADR 0056). The welcome email includes this deadline (ADR 0059).
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    pub id: String,
-    /// Present when the request named a sellable intent.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<ClaimableTenantCreateResponseIntent>,
-    /// Hosted checkout for the published product. Present when `intent` is one of the sellable values. Opening it shows the offer. It does not collect a payment.
-    #[serde(
-        rename = "paymentLinkUrl",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub payment_link_url: Option<String>,
-    /// How the published product charges. Present with `paymentLinkUrl`.
-    #[serde(
-        rename = "pricingModel",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub pricing_model: Option<ClaimableTenantCreateResponsePricingModel>,
-    /// Without `intent`, the seeded "App usage" product: draft version 1, no key, no price. With a sellable `intent`, a published product whose checkout link is `paymentLinkUrl`.
-    #[serde(rename = "productId")]
-    pub product_id: ProductId,
-    /// An Infi `pk_test_` key, returned and RESERVED: **no route accepts it today.** Secret-key authentication rejects the `pk_` prefix outright, and nothing is mounted that takes one, so it authorizes nothing anywhere in this API. Never a payment-provider key. The embedded checkout needs no key at all — the `plink_` payment-link token is the capability. Do not build against this field yet.
-    #[serde(rename = "publishableKey")]
-    pub publishable_key: String,
-    /// Page that shows `INFI_SECRET_KEY` and the other sandbox env values once, when the person asks, then forgets them. Opening the URL does not reveal the keys. Hand this to a person. Do not put the secret in chat or email. The link lasts 24 hours. Asking again, letting it expire, or claiming the account first shows nothing. `apiKeySecret` is still on this response so an agent can write the server env without burning the page.
-    #[serde(
-        rename = "secretsUrl",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub secrets_url: Option<String>,
-    pub status: ClaimableTenantCreateResponseStatus,
-    #[serde(rename = "tenantSlug")]
-    pub tenant_slug: String,
-}
-
-/// Present for `crm` (subscription) and `prepaid-ai-chat`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantCreateResponseBillingCycle {
-    #[default]
-    #[serde(rename = "weekly")]
-    Weekly,
-    #[serde(rename = "monthly")]
-    Monthly,
-    #[serde(rename = "annual")]
-    Annual,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// Present when the request named a sellable intent.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantCreateResponseIntent {
-    #[default]
-    #[serde(rename = "one-time")]
-    OneTime,
-    #[serde(rename = "crm")]
-    Crm,
-    #[serde(rename = "usage-saas")]
-    UsageSaas,
-    #[serde(rename = "prepaid-ai-chat")]
-    PrepaidAiChat,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// How the published product charges. Present with `paymentLinkUrl`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantCreateResponsePricingModel {
-    #[default]
-    #[serde(rename = "one_time")]
-    OneTime,
-    #[serde(rename = "subscription")]
-    Subscription,
-    #[serde(rename = "usage")]
-    Usage,
-    #[serde(rename = "prepaid")]
-    Prepaid,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantCreateResponseStatus {
-    #[default]
-    #[serde(rename = "UNCLAIMED")]
-    UNCLAIMED,
-    #[serde(rename = "CLAIMED")]
-    CLAIMED,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ClaimableTenantPublicView {
-    #[serde(
-        rename = "accountName",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub account_name: Option<String>,
-    #[serde(rename = "claimedAt", default, skip_serializing_if = "Option::is_none")]
-    pub claimed_at: Option<String>,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    pub id: String,
-    #[serde(rename = "productId", default, skip_serializing_if = "Option::is_none")]
-    pub product_id: Option<ProductId>,
-    pub r#ref: ClaimableTenantPublicViewRef,
-    pub status: ClaimableTenantPublicViewStatus,
-    #[serde(rename = "tenantSlug")]
-    pub tenant_slug: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantPublicViewRef {
-    #[default]
-    #[serde(rename = "lovable")]
-    Lovable,
-    #[serde(rename = "mcp")]
-    Mcp,
-    #[serde(rename = "cursor")]
-    Cursor,
-    #[serde(rename = "cli")]
-    Cli,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ClaimableTenantPublicViewStatus {
-    #[default]
-    #[serde(rename = "UNCLAIMED")]
-    UNCLAIMED,
-    #[serde(rename = "CLAIMED")]
-    CLAIMED,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CommunityIntegration {
-    #[serde(rename = "accessKey")]
-    pub access_key: String,
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    /// Telegram chat id
-    #[serde(rename = "externalId")]
-    pub external_id: String,
-    pub id: String,
-    #[serde(rename = "inviteUrl", default, skip_serializing_if = "Option::is_none")]
-    pub invite_url: Option<String>,
-    pub provider: CommunityIntegrationProvider,
-    /// Discord role id
-    #[serde(rename = "roleId", default, skip_serializing_if = "Option::is_none")]
-    pub role_id: Option<String>,
-    pub status: CommunityIntegrationStatus,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub title: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum CommunityIntegrationProvider {
-    #[default]
-    #[serde(rename = "telegram")]
-    Telegram,
-    #[serde(rename = "discord")]
-    Discord,
-    #[serde(rename = "github")]
-    Github,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum CommunityIntegrationStatus {
-    #[default]
-    #[serde(rename = "active")]
-    Active,
-    #[serde(rename = "disabled")]
-    Disabled,
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
@@ -3445,21 +2043,6 @@ pub enum CompanyConfigPlanMode {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CompanyConfigReceipt {
-    #[serde(rename = "docHash")]
-    pub doc_hash: String,
-    #[serde(rename = "issuedAt")]
-    pub issued_at: String,
-    #[serde(rename = "keyId")]
-    pub key_id: String,
-    /// base64 Ed25519 over infi-config-promotion/v1, docHash, slug, sourceRevisionId, issuedAt (RFC 3339), newline-separated
-    pub signature: String,
-    pub slug: String,
-    #[serde(rename = "sourceRevisionId")]
-    pub source_revision_id: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CompanyConfigRevision {
     pub author: CompanyConfigActor,
     #[serde(
@@ -3481,8 +2064,6 @@ pub struct CompanyConfigRevision {
     pub number: i64,
     #[serde(rename = "planHash")]
     pub plan_hash: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub promotion: Option<CompanyConfigReceipt>,
     pub status: CompanyConfigRevisionStatus,
 }
 
@@ -3513,8 +2094,6 @@ pub struct CompanyConfigRevisionDetail {
     pub plan: CompanyConfigPlan,
     #[serde(rename = "planHash")]
     pub plan_hash: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub promotion: Option<CompanyConfigReceipt>,
     pub status: CompanyConfigRevisionDetailStatus,
 }
 
@@ -3977,47 +2556,6 @@ pub struct CreateCustomerRequest {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CreateInvoiceRequest {
-    #[serde(rename = "cancelUrl", default, skip_serializing_if = "Option::is_none")]
-    pub cancel_url: Option<String>,
-    /// ISO 4217; defaults to BRL.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub currency: Option<String>,
-    /// Keep it an editor draft (no number, no event, not sent). `lineItems` is required otherwise.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub draft: Option<bool>,
-    #[serde(rename = "dueDate", default, skip_serializing_if = "Option::is_none")]
-    pub due_date: Option<String>,
-    #[serde(rename = "lineItems", default, skip_serializing_if = "Option::is_none")]
-    pub line_items: Option<Vec<CreateInvoiceRequestLineItemsItem>>,
-    /// Tenant customer (payer) id, from POST /metering/customers.
-    #[serde(rename = "payerId")]
-    pub payer_id: CustomerId,
-    /// Emit invoice.sent (email the payer) after finalize.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub send: Option<bool>,
-    /// Hosted checkout returns here after payment.
-    #[serde(
-        rename = "successUrl",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub success_url: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CreateInvoiceRequestLineItemsItem {
-    /// Line total (decimal).
-    pub amount: String,
-    pub description: String,
-    /// Defaults to 1.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub quantity: Option<String>,
-    #[serde(rename = "unitPrice", default, skip_serializing_if = "Option::is_none")]
-    pub unit_price: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CreateMeterRequest {
     /// `sum` bills the sum of each event's `value` (a missing value counts as 1); `count` bills the number of events, whatever `value` they carry. `unique_count`, `max` and `last` are refused with 422 `meter_aggregation_unsupported`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -4304,78 +2842,6 @@ pub struct CreatedWebhookEndpoint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secret: Option<String>,
     pub url: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CreditNote {
-    /// What was credited
-    pub amount: String,
-    pub description: String,
-    pub id: String,
-    /// The paid invoice credited.
-    #[serde(rename = "invoiceId")]
-    pub invoice_id: String,
-    #[serde(rename = "issuedAt")]
-    pub issued_at: String,
-    /// The bill the credit sits on.
-    #[serde(rename = "onInvoiceId")]
-    pub on_invoice_id: String,
-    #[serde(
-        rename = "onInvoiceNumber",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub on_invoice_number: Option<String>,
-    /// draft until that bill is issued.
-    #[serde(rename = "onInvoiceStatus")]
-    pub on_invoice_status: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CreditNoteList {
-    #[serde(rename = "creditNotes")]
-    pub credit_notes: Vec<CreditNote>,
-    /// What a credit note may still credit, as a decimal string: the total less the notes not on a voided bill and less what refunds and chargebacks already gave back. A note on a voided bill was refunded when the subscription ended.
-    pub remaining: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CreditNoteRequest {
-    /// Decimal amount in the invoice's currency
-    pub amount: String,
-    /// Shown on the credit line of the next bill.
-    pub reason: String,
-}
-
-/// What the buyer's wallet needs. The amount is exact to 6 decimals: Infi recognises the transfer by it, so a different amount is not matched. The network fee is the buyer's, on top. Valid until `expiresAt`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CryptoInstructions {
-    pub address: String,
-    pub amount: String,
-    pub currency: String,
-    #[serde(rename = "expiresAt")]
-    pub expires_at: String,
-    pub networks: Vec<CryptoInstructionsNetworksItem>,
-    #[serde(rename = "paymentId")]
-    pub payment_id: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CryptoInstructionsNetworksItem {
-    /// EIP-155 chain id a connected wallet switches to.
-    #[serde(rename = "chainId")]
-    pub chain_id: i64,
-    pub label: String,
-    pub name: String,
-    pub tokens: Vec<CryptoInstructionsNetworksItemTokensItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct CryptoInstructionsNetworksItemTokensItem {
-    pub contract: String,
-    /// The contract's decimals; the exact amount is sent in these units.
-    pub decimals: i64,
-    pub symbol: String,
 }
 
 /// Tenant-level end payer (unique externalId per tenant).
@@ -4912,96 +3378,6 @@ pub enum DeliverableKind {
     Unknown,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum DiscoverCategory {
-    #[default]
-    #[serde(rename = "education")]
-    Education,
-    #[serde(rename = "software")]
-    Software,
-    #[serde(rename = "templates")]
-    Templates,
-    #[serde(rename = "ebooks")]
-    Ebooks,
-    #[serde(rename = "audio")]
-    Audio,
-    #[serde(rename = "communities")]
-    Communities,
-    #[serde(rename = "services")]
-    Services,
-    #[serde(rename = "other")]
-    Other,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct DiscoverProfile {
-    #[serde(default)]
-    pub category: Option<DiscoverCategory>,
-    #[serde(default)]
-    pub description: Option<String>,
-    pub eligible: bool,
-    #[serde(
-        rename = "ineligibleReason",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub ineligible_reason: Option<DiscoverProfileIneligibleReason>,
-    pub products: Vec<DiscoverProfileProductsItem>,
-    /// Why staff removed it, while removed.
-    #[serde(
-        rename = "removedReason",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub removed_reason: Option<String>,
-    pub status: DiscoverProfileStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum DiscoverProfileIneligibleReason {
-    #[default]
-    #[serde(rename = "not_live")]
-    NotLive,
-    #[serde(rename = "not_admitted")]
-    NotAdmitted,
-    #[serde(rename = "no_approved_product")]
-    NoApprovedProduct,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct DiscoverProfileProductsItem {
-    pub currency: String,
-    /// Approved in review and in a currency the UK Ltd charges.
-    pub eligible: bool,
-    pub hidden: bool,
-    /// Discover's payment link, while listed and shown.
-    #[serde(rename = "linkUrl", default, skip_serializing_if = "Option::is_none")]
-    pub link_url: Option<String>,
-    pub name: String,
-    #[serde(rename = "productId")]
-    pub product_id: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum DiscoverProfileStatus {
-    #[default]
-    #[serde(rename = "off")]
-    Off,
-    #[serde(rename = "listed")]
-    Listed,
-    #[serde(rename = "removed")]
-    Removed,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
 /// Stable internal domain code, append-only and never repurposed. NOT a closed set: alongside the generic codes below, packages define their own (`coupon_expired`, `insufficient_balance`, `version_not_draft`, `secret_store_unavailable`, `idempotency_key_reused`, and opaque ids such as `auth_001`). Treat an unrecognized code as its HTTP status and show `message`; never fail parsing on it.
 pub type ErrorCode = String;
 
@@ -5129,18 +3505,6 @@ pub struct FloatMetric {
     pub value: f64,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct FromUsageRequest {
-    /// Enrollment id (product_customers.id) usage is keyed on.
-    #[serde(rename = "customerId")]
-    pub customer_id: String,
-    pub from: String,
-    /// Finalize + email the invoice (invoice.sent).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub send: Option<bool>,
-    pub to: String,
-}
-
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FxCurrency {
     #[default]
@@ -5166,111 +3530,6 @@ pub struct FxRate {
     /// Units of `to` per 1 `from`, a decimal string with eight places.
     pub rate: String,
     pub to: FxCurrency,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct HostedSite {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub deploy: Option<HostedSiteDeploy>,
-    #[serde(
-        rename = "latestDeploy",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub latest_deploy: Option<HostedSiteDeploy>,
-    pub live: bool,
-    pub slug: String,
-    /// The template the site's files came from; null when they are its own (written by hand or by the AI).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub template: Option<String>,
-    pub url: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct HostedSiteDeploy {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bytes: Option<i64>,
-    #[serde(rename = "createdAt", default, skip_serializing_if = "Option::is_none")]
-    pub created_at: Option<String>,
-    #[serde(rename = "deployId")]
-    pub deploy_id: String,
-    /// Why it failed: refused_by_provider or interrupted.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub failure: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub files: Option<i64>,
-    #[serde(
-        rename = "finishedAt",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub finished_at: Option<String>,
-    pub status: HostedSiteDeployStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum HostedSiteDeployStatus {
-    #[default]
-    #[serde(rename = "deploying")]
-    Deploying,
-    #[serde(rename = "live")]
-    Live,
-    #[serde(rename = "failed")]
-    Failed,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ImportedSubscriber {
-    #[serde(rename = "cancelOnLemonSqueezy")]
-    pub cancel_on_lemon_squeezy: bool,
-    pub email: String,
-    #[serde(rename = "externalId")]
-    pub external_id: String,
-    pub id: String,
-    pub invitations: i64,
-    #[serde(
-        rename = "lastInvitedAt",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub last_invited_at: Option<String>,
-    #[serde(rename = "linkUrl")]
-    pub link_url: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    #[serde(rename = "optionId")]
-    pub option_id: String,
-    #[serde(rename = "optionName")]
-    pub option_name: String,
-    pub plan: String,
-    #[serde(rename = "productId")]
-    pub product_id: String,
-    #[serde(rename = "productName")]
-    pub product_name: String,
-    #[serde(rename = "renewsAt")]
-    pub renews_at: String,
-    pub state: ImportedSubscriberState,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ImportedSubscriberState {
-    #[default]
-    #[serde(rename = "not_invited")]
-    NotInvited,
-    #[serde(rename = "invited")]
-    Invited,
-    #[serde(rename = "subscribed")]
-    Subscribed,
-    #[serde(rename = "link_used")]
-    LinkUsed,
-    #[serde(rename = "expired")]
-    Expired,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
 }
 
 /// Public included quantity from the same published product version as the link price. No balance or grant action is implied.
@@ -5506,7 +3765,7 @@ pub struct Invoice {
     pub line_items: Option<Vec<InvoiceLineItem>>,
     #[serde(rename = "paidAt", default, skip_serializing_if = "Option::is_none")]
     pub paid_at: Option<String>,
-    /// Tenant-level customer (ad-hoc invoices).
+    /// Tenant-level customer who pays the invoice.
     #[serde(rename = "payerId", default, skip_serializing_if = "Option::is_none")]
     pub payer_id: Option<CustomerId>,
     #[serde(rename = "periodEnd", default, skip_serializing_if = "Option::is_none")]
@@ -5561,7 +3820,7 @@ pub struct InvoiceChargeRequest {
     )]
     pub consent_digest: Option<String>,
     pub method: InvoiceChargeRequestMethod,
-    /// With `bank_transfer` or `crypto` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.
+    /// With `moonpay` from the US or Canada: Stripe Tax places the sale by it. Missing there answers 422 `postal_code_required`.
     #[serde(
         rename = "postalCode",
         default,
@@ -5611,10 +3870,6 @@ pub enum InvoiceChargeRequestMethod {
     Pix,
     #[serde(rename = "card")]
     Card,
-    #[serde(rename = "bank_transfer")]
-    BankTransfer,
-    #[serde(rename = "crypto")]
-    Crypto,
     #[serde(rename = "moonpay")]
     Moonpay,
     /// A value this version of the SDK does not know yet.
@@ -5680,7 +3935,7 @@ pub struct InvoicePaidData {
     /// Decimal string.
     pub amount: String,
     pub currency: String,
-    /// Product enrollment billed. Absent on ad-hoc invoices.
+    /// Product enrollment billed.
     #[serde(
         rename = "customerId",
         default,
@@ -5826,7 +4081,7 @@ pub struct LegalSellerView {
 pub struct License {
     #[serde(rename = "activationLimit", default)]
     pub activation_limit: Option<i64>,
-    /// Live instances plus the activations imported from Lemon Squeezy
+    /// Live instances
     #[serde(rename = "activationUsage")]
     pub activation_usage: i64,
     #[serde(rename = "createdAt")]
@@ -5858,8 +4113,6 @@ pub struct License {
     #[serde(rename = "expiresAt", default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
     pub id: String,
-    #[serde(rename = "importedActivations")]
-    pub imported_activations: i64,
     pub instances: Vec<LicenseInstancesItem>,
     /// The license key itself; shown to its merchant and its buyer only
     pub key: String,
@@ -6175,8 +4428,6 @@ pub enum LicenseSource {
     #[default]
     #[serde(rename = "purchase")]
     Purchase,
-    #[serde(rename = "import")]
-    Import,
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
@@ -6354,9 +4605,6 @@ pub struct LinkCheckoutSession {
     pub buyer_country: Option<String>,
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
-    /// The Order's open crypto attempt, so a buyer who resumes the session sees the same address and exact amount.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub crypto: Option<CryptoInstructions>,
     #[serde(rename = "expiresAt")]
     pub expires_at: String,
     #[serde(
@@ -6370,8 +4618,6 @@ pub struct LinkCheckoutSession {
     pub moonpay: Option<MoonPayCheckout>,
     #[serde(rename = "paymentOptions")]
     pub payment_options: Vec<PublicPaymentOption>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub personal: Option<PersonalLinkView>,
     pub product: PaymentLinkProduct,
     #[serde(rename = "sessionId")]
     pub session_id: String,
@@ -6924,10 +5170,6 @@ pub enum MorFeeConditionPaymentMethod {
     #[default]
     #[serde(rename = "card")]
     Card,
-    #[serde(rename = "bank_transfer")]
-    BankTransfer,
-    #[serde(rename = "crypto")]
-    Crypto,
     #[serde(rename = "pix")]
     Pix,
     #[serde(rename = "boleto")]
@@ -6976,10 +5218,6 @@ pub enum MorMethodRatePaymentMethod {
     #[default]
     #[serde(rename = "card")]
     Card,
-    #[serde(rename = "bank_transfer")]
-    BankTransfer,
-    #[serde(rename = "crypto")]
-    Crypto,
     #[serde(rename = "pix")]
     Pix,
     #[serde(rename = "boleto")]
@@ -7293,7 +5531,7 @@ pub struct Payment {
     /// When the charge first moved to `failed`. Distinct from the provider's own event clock, which later events move.
     #[serde(rename = "failedAt", default, skip_serializing_if = "Option::is_none")]
     pub failed_at: Option<String>,
-    /// Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: a bank transfer nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.
+    /// Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: an attempt nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.
     #[serde(
         rename = "failureCode",
         default,
@@ -7311,7 +5549,7 @@ pub struct Payment {
     )]
     pub invoice_url: Option<String>,
     pub method: PaymentMethod2,
-    /// Who paid, resolved through the invoice (ad-hoc invoices name a tenant customer directly, subscription invoices name a product enrollment). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.
+    /// Who paid, resolved through the invoice (its payer, else the customer of the product enrollment it bills). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payer: Option<PaymentPayer>,
     /// When the pix code expires (pix charges only).
@@ -7360,7 +5598,7 @@ pub struct PaymentConfirmedData {
     /// Decimal string.
     pub amount: String,
     pub currency: String,
-    /// Product enrollment billed. Absent on ad-hoc invoices.
+    /// Product enrollment billed.
     #[serde(
         rename = "customerId",
         default,
@@ -7385,7 +5623,7 @@ pub struct PaymentFailedData {
     pub payment_id: PaymentId,
 }
 
-/// Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: a bank transfer nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.
+/// Why a failed charge failed, normalized. Never the provider's own message — that stops at the adapter. `superseded` is not a refusal: the buyer abandoned this charge to pay the same invoice another way. `expired` is not a refusal either: an attempt nobody paid in time, or whose invoice stopped being payable. Null on a payment that did not fail, and on one that failed before the reason was recorded. Append-only vocabulary: an unrecognized value must render as a generic failure, never break the client.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum PaymentFailureCode {
     #[default]
@@ -7755,8 +5993,6 @@ pub struct PaymentLinkView {
     pub option_id: Option<String>,
     #[serde(rename = "paymentOptions")]
     pub payment_options: Vec<PublicPaymentOption>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub personal: Option<PersonalLinkView>,
     pub product: PaymentLinkProduct,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remember: Option<CheckoutRememberOffer>,
@@ -7863,10 +6099,6 @@ pub enum PaymentMethod2 {
     Pix,
     #[serde(rename = "card")]
     Card,
-    #[serde(rename = "bank_transfer")]
-    BankTransfer,
-    #[serde(rename = "crypto")]
-    Crypto,
     #[serde(rename = "moonpay")]
     Moonpay,
     /// A value this version of the SDK does not know yet.
@@ -7909,7 +6141,7 @@ pub enum PaymentMethodStatus {
     Unknown,
 }
 
-/// Who paid, resolved through the invoice (ad-hoc invoices name a tenant customer directly, subscription invoices name a product enrollment). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.
+/// Who paid, resolved through the invoice (its payer, else the customer of the product enrollment it bills). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PaymentPayer {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7918,140 +6150,6 @@ pub struct PaymentPayer {
     pub id: Option<CustomerId>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PaymentRequest {
-    pub amount: String,
-    pub code: String,
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    pub currency: PaymentRequestCurrency,
-    #[serde(rename = "customerEmail")]
-    pub customer_email: String,
-    #[serde(rename = "customerName")]
-    pub customer_name: String,
-    #[serde(rename = "dueOn")]
-    pub due_on: String,
-    pub id: String,
-    /// Per Account; shown as COB-0001
-    pub number: i64,
-    pub overdue: bool,
-    #[serde(rename = "paidAt", default, skip_serializing_if = "Option::is_none")]
-    pub paid_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub payment: Option<PaymentRequestPayment>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recurrence: Option<PaymentRequestRecurrence>,
-    pub repeats: bool,
-    #[serde(rename = "sentAt", default, skip_serializing_if = "Option::is_none")]
-    pub sent_at: Option<String>,
-    pub service: String,
-    pub status: PaymentRequestStatus,
-    /// amount plus the cents tag: what the payer sends
-    pub total: String,
-    /// The payer page
-    pub url: String,
-    #[serde(rename = "voidedAt", default, skip_serializing_if = "Option::is_none")]
-    pub voided_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PaymentRequestCurrency {
-    #[default]
-    #[serde(rename = "USD")]
-    USD,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PaymentRequestInput {
-    /// USD, at most 2 decimals; the final amount adds the cents tag
-    pub amount: String,
-    #[serde(
-        rename = "customerEmail",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub customer_email: Option<String>,
-    #[serde(
-        rename = "customerName",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub customer_name: Option<String>,
-    #[serde(rename = "dueOn")]
-    pub due_on: String,
-    /// Opens the next request a month later, on the due date
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub repeats: Option<bool>,
-    pub service: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PaymentRequestList {
-    pub requests: Vec<PaymentRequest>,
-    pub totals: PaymentRequestListTotals,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PaymentRequestListTotals {
-    pub overdue: String,
-    #[serde(rename = "receivedThisMonth")]
-    pub received_this_month: String,
-    #[serde(rename = "toReceive")]
-    pub to_receive: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PaymentRequestPayment {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub asset: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub network: Option<String>,
-    pub rail: PaymentRequestPaymentRail,
-    #[serde(rename = "txHash", default, skip_serializing_if = "Option::is_none")]
-    pub tx_hash: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PaymentRequestPaymentRail {
-    #[default]
-    #[serde(rename = "crypto")]
-    Crypto,
-    #[serde(rename = "outside")]
-    Outside,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PaymentRequestRecurrence {
-    #[default]
-    #[serde(rename = "active")]
-    Active,
-    #[serde(rename = "stopped")]
-    Stopped,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PaymentRequestStatus {
-    #[default]
-    #[serde(rename = "open")]
-    Open,
-    #[serde(rename = "paid")]
-    Paid,
-    #[serde(rename = "void")]
-    Void,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
 }
 
 /// Body of payment.refunded and payment.chargeback. accessRevoked says whether the buyer's deliverable download grants were cut, so a merchant can mirror the decision in its own entitlements.
@@ -8355,31 +6453,6 @@ pub struct PayoutStatusBalancesItem {
     pub review: String,
 }
 
-/// An imported subscriber's personal link (backend ADR 0079): the one e-mail that may use it, the day of the first charge (nothing is charged before) and whether it can still be used.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PersonalLinkView {
-    pub email: String,
-    #[serde(rename = "firstChargeAt")]
-    pub first_charge_at: String,
-    pub status: PersonalLinkViewStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PersonalLinkViewStatus {
-    #[default]
-    #[serde(rename = "open")]
-    Open,
-    #[serde(rename = "used")]
-    Used,
-    #[serde(rename = "subscribed")]
-    Subscribed,
-    #[serde(rename = "expired")]
-    Expired,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
 /// Body of plan.changed — a subscription's plan change took effect. Plans are named by their public key and version, never by id. effectiveAt is when the new plan starts rating the subscription: for an upgrade, the top of the hour it was requested in, announced at once; for any other change, the end of the period it was requested in, announced when that period closes. from is null when the subscription had no plan before (a move off the model before plans, which takes effect at a period boundary like any scheduled change).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlanChangedData {
@@ -8668,31 +6741,6 @@ pub enum PortalRefundRequestStatus {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PortalServiceUse {
-    /// When the use was corrected; null if not corrected.
-    #[serde(rename = "correctedAt", default)]
-    pub corrected_at: Option<String>,
-    /// Opaque stable service-use fact ID.
-    pub id: String,
-    #[serde(rename = "productName")]
-    pub product_name: String,
-    /// Decimal.
-    pub quantity: String,
-    #[serde(rename = "serviceName")]
-    pub service_name: String,
-    pub unit: String,
-    #[serde(rename = "usedAt")]
-    pub used_at: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PortalServiceUsePage {
-    pub items: Vec<PortalServiceUse>,
-    #[serde(rename = "nextCursor", default)]
-    pub next_cursor: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -9067,42 +7115,6 @@ pub struct PriceOptionList {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PriceSimulation {
-    pub currency: String,
-    /// What the periods rate at the version each subscription is on today (not the invoiced totals).
-    pub current: String,
-    pub customers: Vec<PriceSimulationCustomersItem>,
-    /// proposed − current.
-    pub difference: String,
-    pub periods: i64,
-    #[serde(rename = "productVersionId")]
-    pub product_version_id: String,
-    /// What they would have rated at the proposal.
-    pub proposed: String,
-    pub since: String,
-    pub skipped: i64,
-    /// Only the newest 2000 periods were rated.
-    pub truncated: bool,
-    pub until: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PriceSimulationCustomersItem {
-    pub current: String,
-    #[serde(rename = "customerId")]
-    pub customer_id: String,
-    pub difference: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    pub periods: i64,
-    pub proposed: String,
-    #[serde(rename = "subscriptionId")]
-    pub subscription_id: SubscriptionId,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PriceTier {
     /// Decimal string added when the band is used.
     #[serde(
@@ -9272,47 +7284,6 @@ pub struct ProductFAQ {
 
 /// A product's id. Starts with `prod_`; the rest is 22 base62 characters. A bare UUID is still accepted as input while clients move over.
 pub type ProductId = String;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ProductInventory {
-    /// The latest 100, newest first.
-    pub movements: Vec<ProductInventoryMovementsItem>,
-    /// The sum of the movements. Negative after an oversell.
-    #[serde(rename = "onHand")]
-    pub on_hand: i64,
-    pub tracked: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ProductInventoryMovementsItem {
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    pub id: String,
-    pub kind: ProductInventoryMovementsItemKind,
-    /// The sale's payment.
-    #[serde(rename = "paymentId", default, skip_serializing_if = "Option::is_none")]
-    pub payment_id: Option<String>,
-    /// Signed.
-    pub quantity: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ProductInventoryMovementsItemKind {
-    #[default]
-    #[serde(rename = "in")]
-    In,
-    #[serde(rename = "out")]
-    Out,
-    #[serde(rename = "count")]
-    Count,
-    #[serde(rename = "sale")]
-    Sale,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductMedia {
@@ -9522,22 +7493,6 @@ pub enum ProductType {
     Unknown,
 }
 
-/// A bank transfer to BEINFI LTD's Wise account in the Order's currency (bank-transfer.md), on a one-off invoice. The charge answers with `bankTransfer`: where to send the money and the exact amount, which is what matches the credit to this Order.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicBankTransferPaymentOption {
-    pub flow: String,
-    pub method: String,
-    pub provider: String,
-}
-
-/// USDC or USDT sent straight to BEINFI LTD's wallet on an EVM chain (crypto-payment.md), on a one-off Order in USD. The charge answers with `crypto`: the address and the exact amount, whose last digits match the transfer to this Order.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicCryptoPaymentOption {
-    pub flow: String,
-    pub method: String,
-    pub provider: String,
-}
-
 /// A card or any token through MoonPay Commerce into BEINFI LTD's MoonPay wallet (moonpay-payment.md), on a one-off Order in USD. The charge answers with `moonpay`: the token MoonPay's checkout widget mounts on.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PublicMoonPayPaymentOption {
@@ -9551,8 +7506,6 @@ pub struct PublicMoonPayPaymentOption {
 #[serde(untagged)]
 pub enum PublicPaymentOption {
     PublicStripeElementsPaymentOption(PublicStripeElementsPaymentOption),
-    PublicBankTransferPaymentOption(PublicBankTransferPaymentOption),
-    PublicCryptoPaymentOption(PublicCryptoPaymentOption),
     PublicMoonPayPaymentOption(PublicMoonPayPaymentOption),
 }
 
@@ -9560,75 +7513,6 @@ impl Default for PublicPaymentOption {
     fn default() -> Self {
         PublicPaymentOption::PublicStripeElementsPaymentOption(Default::default())
     }
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicPaymentRequest {
-    pub currency: PublicPaymentRequestCurrency,
-    #[serde(rename = "dueOn")]
-    pub due_on: String,
-    pub id: String,
-    pub merchant: PublicPaymentRequestMerchant,
-    pub number: i64,
-    pub options: Vec<PublicPaymentRequestOptionsItem>,
-    pub overdue: bool,
-    pub service: String,
-    pub status: PublicPaymentRequestStatus,
-    pub total: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PublicPaymentRequestCurrency {
-    #[default]
-    #[serde(rename = "USD")]
-    USD,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicPaymentRequestMerchant {
-    pub name: String,
-    pub slug: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicPaymentRequestOptionsItem {
-    pub asset: PublicPaymentRequestOptionsItemAsset,
-    pub networks: Vec<PublicPaymentRequestOptionsItemNetworksItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PublicPaymentRequestOptionsItemAsset {
-    #[default]
-    #[serde(rename = "usdc")]
-    Usdc,
-    #[serde(rename = "usdt")]
-    Usdt,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicPaymentRequestOptionsItemNetworksItem {
-    pub address: String,
-    pub network: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum PublicPaymentRequestStatus {
-    #[default]
-    #[serde(rename = "open")]
-    Open,
-    #[serde(rename = "paid")]
-    Paid,
-    #[serde(rename = "void")]
-    Void,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
 }
 
 /// Safe public polling projection. It intentionally excludes PSP references, payer identity, decline details and transient browser-action material.
@@ -9692,77 +7576,6 @@ pub enum PublicPaymentStatusStatus {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicSiteCatalog {
-    pub appearance: PublicSiteCatalogAppearance,
-    #[serde(default)]
-    pub description: Option<String>,
-    #[serde(rename = "logoUrl", default)]
-    pub logo_url: Option<String>,
-    pub name: String,
-    pub products: Vec<PublicSiteCatalogProductsItem>,
-    pub site: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicSiteCatalogAppearance {
-    #[serde(rename = "accentColor")]
-    pub accent_color: String,
-    #[serde(rename = "backgroundColor")]
-    pub background_color: String,
-    pub font: String,
-    pub radius: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicSiteCatalogProductsItem {
-    /// The lead option's cycle.
-    #[serde(rename = "billingCycle", default)]
-    pub billing_cycle: Option<String>,
-    /// The product's purchase button text; null uses the page's default.
-    #[serde(rename = "buttonText", default)]
-    pub button_text: Option<String>,
-    /// The lead option's store link checkout URL.
-    #[serde(rename = "buyUrl")]
-    pub buy_url: String,
-    /// The lead option's currency.
-    pub currency: String,
-    #[serde(default)]
-    pub description: Option<String>,
-    #[serde(rename = "imageUrl", default)]
-    pub image_url: Option<String>,
-    pub name: String,
-    /// The options that show, in order, each sold by its own store link (ADR 0062).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options: Option<Vec<PublicSiteCatalogProductsItemOptionsItem>>,
-    /// The lead option's price (the default option when it shows, else the first that does), two decimals; null for usage pricing.
-    #[serde(default)]
-    pub price: Option<String>,
-    /// The lead option's pricing model.
-    #[serde(rename = "pricingModel")]
-    pub pricing_model: String,
-    #[serde(rename = "productId")]
-    pub product_id: String,
-    pub r#type: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct PublicSiteCatalogProductsItemOptionsItem {
-    #[serde(rename = "billingCycle", default)]
-    pub billing_cycle: Option<String>,
-    #[serde(rename = "buyUrl")]
-    pub buy_url: String,
-    pub currency: String,
-    pub id: String,
-    #[serde(rename = "isDefault")]
-    pub is_default: bool,
-    pub name: String,
-    #[serde(default)]
-    pub price: Option<String>,
-    #[serde(rename = "pricingModel")]
-    pub pricing_model: String,
 }
 
 /// A sale of the UK Ltd (ADR 0018, amended 2026-10-16): the buyer pays in Stripe Elements on this page, on a Checkout Session of the UK Ltd's account, so nothing is tokenized for Infi. When offered it is the only option; the charge answers with `checkoutAction` to mount.
@@ -10417,133 +8230,6 @@ pub struct SearchResultsSubscriptionsItem {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUse {
-    pub actor: ServiceUseActor,
-    #[serde(rename = "commandId")]
-    pub command_id: String,
-    #[serde(default)]
-    pub correction: Option<ServiceUseCorrection>,
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    #[serde(rename = "enrollmentId")]
-    pub enrollment_id: String,
-    pub id: String,
-    pub meter: String,
-    pub note: String,
-    pub quantity: String,
-    pub source: ServiceUseSource,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseActor {
-    pub id: String,
-    pub label: String,
-    pub r#type: ServiceUseActorType,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ServiceUseActorType {
-    #[default]
-    #[serde(rename = "user")]
-    User,
-    #[serde(rename = "api_key")]
-    ApiKey,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseBalance {
-    pub balance: String,
-    pub meter: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseCorrection {
-    pub actor: ServiceUseActor,
-    #[serde(rename = "commandId")]
-    pub command_id: String,
-    #[serde(rename = "createdAt")]
-    pub created_at: String,
-    pub id: String,
-    pub quantity: String,
-    pub reason: String,
-    #[serde(rename = "serviceUseId")]
-    pub service_use_id: String,
-    pub source: ServiceUseCorrectionSource,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseCorrectionRequest {
-    #[serde(rename = "commandId")]
-    pub command_id: String,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseCorrectionResult {
-    pub balance: ServiceUseBalance,
-    pub correction: ServiceUseCorrection,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ServiceUseCorrectionSource {
-    #[default]
-    #[serde(rename = "dashboard")]
-    Dashboard,
-    #[serde(rename = "api")]
-    Api,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseHistory {
-    pub balances: Vec<ServiceUseBalance>,
-    pub items: Vec<ServiceUse>,
-    #[serde(rename = "nextCursor", default)]
-    pub next_cursor: Option<String>,
-    pub permissions: ServiceUsePermissions,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUsePermissions {
-    #[serde(rename = "canCorrect")]
-    pub can_correct: bool,
-    #[serde(rename = "canRecord")]
-    pub can_record: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseRequest {
-    #[serde(rename = "commandId")]
-    pub command_id: String,
-    pub meter: String,
-    pub note: String,
-    pub quantity: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ServiceUseResult {
-    pub balance: ServiceUseBalance,
-    pub r#use: ServiceUse,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ServiceUseSource {
-    #[default]
-    #[serde(rename = "dashboard")]
-    Dashboard,
-    #[serde(rename = "api")]
-    Api,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SessionBootstrapRequest {
     /// Each `signupDocuments` kind and the version the person accepted, e.g. `{"supplier_agreement": "2026-10-17", "product_policy": "2026-10-17"}`.
     #[serde(
@@ -10790,294 +8476,6 @@ pub enum SignupDocumentKind {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteCatalogChoice {
-    /// The site's text below the business name; empty clears it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub description: Option<String>,
-    /// Product ids an `all` site leaves out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hidden: Option<Vec<String>>,
-    /// Price option ids this site leaves out.
-    #[serde(
-        rename = "hiddenOptions",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub hidden_options: Option<Vec<String>>,
-    pub mode: SiteCatalogChoiceMode,
-    /// Product ids, in the order the site shows them.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub order: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteCatalogChoiceMode {
-    #[default]
-    #[serde(rename = "all")]
-    All,
-    #[serde(rename = "chosen")]
-    Chosen,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteCatalogView {
-    #[serde(default)]
-    pub description: Option<String>,
-    pub mode: SiteCatalogViewMode,
-    pub products: Vec<SiteCatalogViewProductsItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteCatalogViewMode {
-    #[default]
-    #[serde(rename = "all")]
-    All,
-    #[serde(rename = "chosen")]
-    Chosen,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteCatalogViewProductsItem {
-    pub name: String,
-    #[serde(rename = "onSite")]
-    pub on_site: bool,
-    pub options: Vec<SiteCatalogViewProductsItemOptionsItem>,
-    #[serde(rename = "productId")]
-    pub product_id: String,
-    /// Why it cannot sell.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<SiteCatalogViewProductsItemReason>,
-    /// One of its options can sell.
-    pub sellable: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteCatalogViewProductsItemOptionsItem {
-    #[serde(rename = "billingCycle", default)]
-    pub billing_cycle: Option<String>,
-    pub currency: String,
-    pub id: String,
-    #[serde(rename = "isDefault")]
-    pub is_default: bool,
-    pub name: String,
-    #[serde(rename = "onSite")]
-    pub on_site: bool,
-    #[serde(default)]
-    pub price: Option<String>,
-    #[serde(rename = "pricingModel")]
-    pub pricing_model: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<SiteCatalogViewProductsItemOptionsItemReason>,
-    pub sellable: bool,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteCatalogViewProductsItemOptionsItemReason {
-    #[default]
-    #[serde(rename = "hidden")]
-    Hidden,
-    #[serde(rename = "not_approved")]
-    NotApproved,
-    #[serde(rename = "not_sold")]
-    NotSold,
-    #[serde(rename = "unsupported_model")]
-    UnsupportedModel,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-/// Why it cannot sell.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteCatalogViewProductsItemReason {
-    #[default]
-    #[serde(rename = "hidden")]
-    Hidden,
-    #[serde(rename = "not_approved")]
-    NotApproved,
-    #[serde(rename = "not_sold")]
-    NotSold,
-    #[serde(rename = "unsupported_model")]
-    UnsupportedModel,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteField {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub default: Option<serde_json::Value>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub group: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub hint: Option<std::collections::HashMap<String, String>>,
-    /// A list item's fields.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub item: Option<Vec<SiteField>>,
-    pub key: String,
-    pub label: std::collections::HashMap<String, String>,
-    /// The longest text, or the most items of a list.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub max: Option<i64>,
-    /// A choice's values; the first is its default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub options: Option<Vec<String>>,
-    /// image holds a key from POST /catalog/images/presign; video a YouTube or Vimeo link; datetime an RFC 3339 instant; embed a Calendly, Cal.com, Tally or Typeform link.
-    pub r#type: SiteFieldType,
-}
-
-/// image holds a key from POST /catalog/images/presign; video a YouTube or Vimeo link; datetime an RFC 3339 instant; embed a Calendly, Cal.com, Tally or Typeform link.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteFieldType {
-    #[default]
-    #[serde(rename = "text")]
-    Text,
-    #[serde(rename = "textarea")]
-    Textarea,
-    #[serde(rename = "url")]
-    Url,
-    #[serde(rename = "color")]
-    Color,
-    #[serde(rename = "toggle")]
-    Toggle,
-    #[serde(rename = "choice")]
-    Choice,
-    #[serde(rename = "list")]
-    List,
-    #[serde(rename = "image")]
-    Image,
-    #[serde(rename = "video")]
-    Video,
-    #[serde(rename = "datetime")]
-    Datetime,
-    #[serde(rename = "embed")]
-    Embed,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitePage {
-    pub sections: Vec<SitePageSectionsItem>,
-    /// accent, mode, font, buttons, radius, width (schema.theme).
-    pub theme: serde_json::Value,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitePageSectionsItem {
-    /// One of schema.sections[].type; the rest are that type's fields.
-    pub r#type: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteSectionType {
-    pub description: std::collections::HashMap<String, String>,
-    pub fields: Vec<SiteField>,
-    pub label: std::collections::HashMap<String, String>,
-    pub r#type: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteSettings {
-    #[serde(default)]
-    pub page: Option<SitePage>,
-    pub schema: SiteSettingsSchema,
-    #[serde(default)]
-    pub template: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SiteSettingsSchema {
-    pub sections: Vec<SiteSectionType>,
-    pub theme: Vec<SiteField>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesDeployRequest {
-    pub files: Vec<SitesDeployRequestFilesItem>,
-    pub site: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub spa: Option<bool>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesDeployRequestFilesItem {
-    pub content: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub encoding: Option<SitesDeployRequestFilesItemEncoding>,
-    pub path: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SitesDeployRequestFilesItemEncoding {
-    #[default]
-    #[serde(rename = "utf8")]
-    Utf8,
-    #[serde(rename = "base64")]
-    Base64,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-pub type SitesDeployResponse = serde_json::Value;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesDeployTemplateRequest {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page: Option<SitesDeployTemplateRequestPage>,
-    pub site: String,
-    pub template: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesDeployTemplateRequestPage {
-    pub sections: Vec<SitesDeployTemplateRequestPageSectionsItem>,
-    pub theme: serde_json::Value,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesDeployTemplateRequestPageSectionsItem {
-    pub r#type: String,
-}
-
-pub type SitesDeployTemplateResponse = serde_json::Value;
-
-pub type SitesGetContentResponse = serde_json::Value;
-
-pub type SitesListResponse = serde_json::Value;
-
-pub type SitesRulesResponse = serde_json::Value;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesSetContentRequest {
-    pub page: SitesSetContentRequestPage,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesSetContentRequestPage {
-    pub sections: Vec<SitesSetContentRequestPageSectionsItem>,
-    pub theme: serde_json::Value,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SitesSetContentRequestPageSectionsItem {
-    pub r#type: String,
-}
-
-pub type SitesSetContentResponse = serde_json::Value;
-
-pub type SitesTemplatesResponse = serde_json::Value;
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StoreAffiliate {
     #[serde(rename = "appliedAt")]
     pub applied_at: String,
@@ -11098,135 +8496,6 @@ pub struct StoreAffiliate {
     pub referrals: i64,
     pub slug: String,
     pub status: AffiliateStatus,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportCommit {
-    /// The Lemon Squeezy subscriptions export
-    pub csv: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filename: Option<String>,
-    pub mappings: Vec<SubscriberImportCommitMappingsItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportCommitMappingsItem {
-    #[serde(rename = "optionId", default, skip_serializing_if = "Option::is_none")]
-    pub option_id: Option<String>,
-    #[serde(rename = "planKey")]
-    pub plan_key: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportFile {
-    /// The Lemon Squeezy subscriptions export
-    pub csv: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filename: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportOption {
-    #[serde(rename = "billingCycle")]
-    pub billing_cycle: String,
-    pub currency: String,
-    #[serde(rename = "optionId")]
-    pub option_id: String,
-    #[serde(rename = "optionName")]
-    pub option_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub price: Option<String>,
-    #[serde(rename = "productId")]
-    pub product_id: String,
-    #[serde(rename = "productName")]
-    pub product_name: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportPlan {
-    pub key: String,
-    pub label: String,
-    pub subscribers: i64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportPreview {
-    pub options: Vec<SubscriberImportOption>,
-    pub plans: Vec<SubscriberImportPlan>,
-    pub rows: Vec<SubscriberImportRow>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportResult {
-    pub created: i64,
-    #[serde(rename = "importId")]
-    pub import_id: String,
-    pub rows: Vec<SubscriberImportRow>,
-    pub unchanged: i64,
-    pub updated: i64,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberImportRow {
-    pub email: String,
-    #[serde(rename = "externalId")]
-    pub external_id: String,
-    pub line: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
-    pub outcome: SubscriberImportRowOutcome,
-    pub plan: String,
-    #[serde(rename = "planKey")]
-    pub plan_key: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<String>,
-    #[serde(rename = "renewsAt", default, skip_serializing_if = "Option::is_none")]
-    pub renews_at: Option<String>,
-    pub status: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SubscriberImportRowOutcome {
-    #[default]
-    #[serde(rename = "import")]
-    Import,
-    #[serde(rename = "skip")]
-    Skip,
-    #[serde(rename = "invalid")]
-    Invalid,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberInviteResult {
-    pub invited: i64,
-    pub skipped: Vec<SubscriberInviteResultSkippedItem>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriberInviteResultSkippedItem {
-    pub id: String,
-    pub reason: SubscriberInviteResultSkippedItemReason,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SubscriberInviteResultSkippedItemReason {
-    #[default]
-    #[serde(rename = "subscribed")]
-    Subscribed,
-    #[serde(rename = "link_used")]
-    LinkUsed,
-    #[serde(rename = "expired")]
-    Expired,
-    #[serde(rename = "recently_invited")]
-    RecentlyInvited,
-    #[serde(rename = "invitation_limit")]
-    InvitationLimit,
-    /// A value this version of the SDK does not know yet.
-    #[serde(other)]
-    Unknown,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -11278,27 +8547,6 @@ pub struct Subscription {
         skip_serializing_if = "Option::is_none"
     )]
     pub trial_ends_at: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriptionAmendment {
-    /// A new amendment would be taken: no plan, active or trialing, not ending at period end. A scheduled one can be canceled either way.
-    pub amendable: bool,
-    pub current: AmendmentTerms,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub scheduled: Option<SubscriptionAmendmentScheduled>,
-    #[serde(rename = "subscriptionId")]
-    pub subscription_id: SubscriptionId,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriptionAmendmentScheduled {
-    #[serde(rename = "effectiveAt")]
-    pub effective_at: String,
-    /// The buyer was e-mailed and the change waits at least 14 days.
-    #[serde(rename = "priceIncrease")]
-    pub price_increase: bool,
-    pub to: AmendmentTerms,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -11494,28 +8742,6 @@ pub enum SubscriptionPeriodStatus {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
-}
-
-/// Body of subscription.price_change_canceled. A price increase the buyer was notified of was canceled, or replaced by a change that raises nothing; the buyer's notice that it is off was durably requested in the same transaction. Carries the withdrawn version and date.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriptionPriceChangeCanceledData {
-    #[serde(rename = "effectiveAt")]
-    pub effective_at: String,
-    #[serde(rename = "productVersionId")]
-    pub product_version_id: String,
-    #[serde(rename = "subscriptionId")]
-    pub subscription_id: SubscriptionId,
-}
-
-/// Body of subscription.price_change_scheduled. A price increase was scheduled on the subscription and the buyer's notice was durably requested in the same transaction.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct SubscriptionPriceChangeScheduledData {
-    #[serde(rename = "effectiveAt")]
-    pub effective_at: String,
-    #[serde(rename = "productVersionId")]
-    pub product_version_id: String,
-    #[serde(rename = "subscriptionId")]
-    pub subscription_id: SubscriptionId,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -12150,25 +9376,6 @@ pub struct UsageReport {
     pub to: String,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct UsageThreshold {
-    /// What partial bills charged in the open period; the period's bill deducts it.
-    #[serde(rename = "billedInPeriod")]
-    pub billed_in_period: String,
-    pub currency: String,
-    #[serde(rename = "periodEnd", default, skip_serializing_if = "Option::is_none")]
-    pub period_end: Option<String>,
-    #[serde(
-        rename = "periodStart",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub period_start: Option<String>,
-    /// The threshold, or null when the subscription bills only at its boundary.
-    #[serde(rename = "usageThreshold", default)]
-    pub usage_threshold: Option<String>,
-}
-
 /// 422 body. Same flat shape as Error plus `errors[]`, the per-field detail — this array is where the actionable sentence lives (e.g. "product has no published version"), so a client that ignores it discards the fix.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ValidationError {
@@ -12512,10 +9719,6 @@ pub enum WebhookEventType {
     SubscriptionCanceled,
     #[serde(rename = "subscription.past_due")]
     SubscriptionPastDue,
-    #[serde(rename = "subscription.price_change_scheduled")]
-    SubscriptionPriceChangeScheduled,
-    #[serde(rename = "subscription.price_change_canceled")]
-    SubscriptionPriceChangeCanceled,
     #[serde(rename = "refund_request.created")]
     RefundRequestCreated,
     #[serde(rename = "payment.duplicate_detected")]
