@@ -69,11 +69,6 @@ impl Client {
         ReceivingService { c: self.clone() }
     }
 
-    /// Operations of the `sites` tag.
-    pub fn sites(&self) -> SitesService {
-        SitesService { c: self.clone() }
-    }
-
     /// Operations of the `subscriptions` tag.
     pub fn subscriptions(&self) -> SubscriptionsService {
         SubscriptionsService { c: self.clone() }
@@ -159,12 +154,6 @@ pub struct ProductsService {
 /// Operations of the `receiving` tag (`client.receiving()`).
 #[derive(Debug, Clone)]
 pub struct ReceivingService {
-    c: Client,
-}
-
-/// Operations of the `sites` tag (`client.sites()`).
-#[derive(Debug, Clone)]
-pub struct SitesService {
     c: Client,
 }
 
@@ -377,7 +366,7 @@ pub struct AffiliatesGetInput {
 
 impl AffiliatesService {
     /// GET /v1/affiliates/{affiliateId} (scope billing:read): Get an affiliate
-    pub async fn get(&self, input: AffiliatesGetInput) -> Result<AffiliatesGetResponse, Error> {
+    pub async fn get(&self, input: AffiliatesGetInput) -> Result<AffiliateDetail, Error> {
         self.get_with(input, CallOptions::default()).await
     }
 
@@ -386,7 +375,7 @@ impl AffiliatesService {
         &self,
         input: AffiliatesGetInput,
         opts: CallOptions,
-    ) -> Result<AffiliatesGetResponse, Error> {
+    ) -> Result<AffiliateDetail, Error> {
         let mut req = Request::new("GET", "/v1/affiliates/{affiliateId}");
         req.path_param("affiliateId", input.path.affiliate_id);
         self.c.execute(req, &opts).await
@@ -1496,167 +1485,6 @@ impl ReceivingService {
     }
 }
 
-impl SitesService {
-    /// GET /v1/sites (scope billing:read): List the sites of the business
-    pub async fn list(&self) -> Result<SitesListResponse, Error> {
-        self.list_with(CallOptions::default()).await
-    }
-
-    /// Like [`list`](Self::list), with call options (idempotency key, `If-Match`, channel).
-    pub async fn list_with(&self, opts: CallOptions) -> Result<SitesListResponse, Error> {
-        let req = Request::new("GET", "/v1/sites");
-        self.c.execute(req, &opts).await
-    }
-}
-
-/// The parameters of `sites_deploy`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesDeployInput {
-    pub body: SitesDeployRequest,
-}
-
-impl SitesService {
-    /// POST /v1/sites (scope billing:write): Publish a static site from files
-    pub async fn deploy(&self, input: SitesDeployInput) -> Result<SitesDeployResponse, Error> {
-        self.deploy_with(input, CallOptions::default()).await
-    }
-
-    /// Like [`deploy`](Self::deploy), with call options (idempotency key, `If-Match`, channel).
-    pub async fn deploy_with(
-        &self,
-        input: SitesDeployInput,
-        opts: CallOptions,
-    ) -> Result<SitesDeployResponse, Error> {
-        let mut req = Request::new("POST", "/v1/sites");
-        req.json_body(&input.body)?;
-        self.c.execute(req, &opts).await
-    }
-}
-
-/// The parameters of `sites_deploy_template`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesDeployTemplateInput {
-    pub body: SitesDeployTemplateRequest,
-}
-
-impl SitesService {
-    /// POST /v1/sites/from-template (scope billing:write): Publish a site from a template
-    pub async fn deploy_template(
-        &self,
-        input: SitesDeployTemplateInput,
-    ) -> Result<SitesDeployTemplateResponse, Error> {
-        self.deploy_template_with(input, CallOptions::default())
-            .await
-    }
-
-    /// Like [`deploy_template`](Self::deploy_template), with call options (idempotency key, `If-Match`, channel).
-    pub async fn deploy_template_with(
-        &self,
-        input: SitesDeployTemplateInput,
-        opts: CallOptions,
-    ) -> Result<SitesDeployTemplateResponse, Error> {
-        let mut req = Request::new("POST", "/v1/sites/from-template");
-        req.json_body(&input.body)?;
-        self.c.execute(req, &opts).await
-    }
-}
-
-impl SitesService {
-    /// GET /v1/sites/rules (scope billing:read): Read Infi's rules for a site
-    pub async fn rules(&self) -> Result<SitesRulesResponse, Error> {
-        self.rules_with(CallOptions::default()).await
-    }
-
-    /// Like [`rules`](Self::rules), with call options (idempotency key, `If-Match`, channel).
-    pub async fn rules_with(&self, opts: CallOptions) -> Result<SitesRulesResponse, Error> {
-        let req = Request::new("GET", "/v1/sites/rules");
-        self.c.execute(req, &opts).await
-    }
-}
-
-impl SitesService {
-    /// GET /v1/sites/templates (scope billing:read): List the site templates
-    pub async fn templates(&self) -> Result<SitesTemplatesResponse, Error> {
-        self.templates_with(CallOptions::default()).await
-    }
-
-    /// Like [`templates`](Self::templates), with call options (idempotency key, `If-Match`, channel).
-    pub async fn templates_with(&self, opts: CallOptions) -> Result<SitesTemplatesResponse, Error> {
-        let req = Request::new("GET", "/v1/sites/templates");
-        self.c.execute(req, &opts).await
-    }
-}
-
-/// The path parameters of `sites_get_content`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesGetContentPath {
-    /// `site`
-    pub site: String,
-}
-
-/// The parameters of `sites_get_content`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesGetContentInput {
-    pub path: SitesGetContentPath,
-}
-
-impl SitesService {
-    /// GET /v1/sites/{site}/content (scope billing:read): Read a site's page and its schema
-    pub async fn get_content(
-        &self,
-        input: SitesGetContentInput,
-    ) -> Result<SitesGetContentResponse, Error> {
-        self.get_content_with(input, CallOptions::default()).await
-    }
-
-    /// Like [`get_content`](Self::get_content), with call options (idempotency key, `If-Match`, channel).
-    pub async fn get_content_with(
-        &self,
-        input: SitesGetContentInput,
-        opts: CallOptions,
-    ) -> Result<SitesGetContentResponse, Error> {
-        let mut req = Request::new("GET", "/v1/sites/{site}/content");
-        req.path_param("site", input.path.site);
-        self.c.execute(req, &opts).await
-    }
-}
-
-/// The path parameters of `sites_set_content`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesSetContentPath {
-    /// `site`
-    pub site: String,
-}
-
-/// The parameters of `sites_set_content`.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SitesSetContentInput {
-    pub path: SitesSetContentPath,
-    pub body: SitesSetContentRequest,
-}
-
-impl SitesService {
-    /// PUT /v1/sites/{site}/content (scope billing:write): Replace a template site's page
-    pub async fn set_content(
-        &self,
-        input: SitesSetContentInput,
-    ) -> Result<SitesSetContentResponse, Error> {
-        self.set_content_with(input, CallOptions::default()).await
-    }
-
-    /// Like [`set_content`](Self::set_content), with call options (idempotency key, `If-Match`, channel).
-    pub async fn set_content_with(
-        &self,
-        input: SitesSetContentInput,
-        opts: CallOptions,
-    ) -> Result<SitesSetContentResponse, Error> {
-        let mut req = Request::new("PUT", "/v1/sites/{site}/content");
-        req.path_param("site", input.path.site);
-        req.json_body(&input.body)?;
-        self.c.execute(req, &opts).await
-    }
-}
-
 /// The query parameters of `subscriptions_list`.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SubscriptionsListQuery {
@@ -2309,62 +2137,6 @@ pub const OPERATIONS: &[Operation] = &[
         http_method: "GET",
         path: "/v1/receiving",
         scope: "account:admin",
-    },
-    Operation {
-        operation_id: "sites_list",
-        tag: "sites",
-        method: "list",
-        http_method: "GET",
-        path: "/v1/sites",
-        scope: "billing:read",
-    },
-    Operation {
-        operation_id: "sites_deploy",
-        tag: "sites",
-        method: "deploy",
-        http_method: "POST",
-        path: "/v1/sites",
-        scope: "billing:write",
-    },
-    Operation {
-        operation_id: "sites_deploy_template",
-        tag: "sites",
-        method: "deploy_template",
-        http_method: "POST",
-        path: "/v1/sites/from-template",
-        scope: "billing:write",
-    },
-    Operation {
-        operation_id: "sites_rules",
-        tag: "sites",
-        method: "rules",
-        http_method: "GET",
-        path: "/v1/sites/rules",
-        scope: "billing:read",
-    },
-    Operation {
-        operation_id: "sites_templates",
-        tag: "sites",
-        method: "templates",
-        http_method: "GET",
-        path: "/v1/sites/templates",
-        scope: "billing:read",
-    },
-    Operation {
-        operation_id: "sites_get_content",
-        tag: "sites",
-        method: "get_content",
-        http_method: "GET",
-        path: "/v1/sites/{site}/content",
-        scope: "billing:read",
-    },
-    Operation {
-        operation_id: "sites_set_content",
-        tag: "sites",
-        method: "set_content",
-        http_method: "PUT",
-        path: "/v1/sites/{site}/content",
-        scope: "billing:write",
     },
     Operation {
         operation_id: "subscriptions_list",
