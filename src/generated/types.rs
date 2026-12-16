@@ -1346,7 +1346,7 @@ pub struct CheckoutChargeRequest {
     /// `embed` when the page paying is inside a merchant's iframe. On a UK Ltd sale it makes a redirect-based method return to the embed's own Order page (`/pay` refuses to be framed). Omit on `/pay`. Infi builds the return URL; the browser never supplies one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<CheckoutChargeRequestSurface>,
-    /// The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.
+    /// The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.
     #[serde(
         rename = "withdrawalWaiver",
         default,
@@ -3854,7 +3854,7 @@ pub struct InvoiceChargeRequest {
     /// CPF (11 digits) or CNPJ (14), punctuation allowed.
     #[serde(rename = "taxId", default, skip_serializing_if = "Option::is_none")]
     pub tax_id: Option<String>,
-    /// The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.
+    /// The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.
     #[serde(
         rename = "withdrawalWaiver",
         default,
@@ -4729,6 +4729,41 @@ pub enum LinkCheckoutSessionUnavailableReason {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformance {
+    pub daily: std::collections::HashMap<String, LinkPerformanceDailyValue>,
+    pub links: std::collections::HashMap<String, LinkPerformanceLinksValue>,
+    pub recent: Vec<LinkPerformanceRecentItem>,
+    pub since: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceDailyValue {
+    pub sales: i64,
+    pub visits: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceLinksValue {
+    pub buyers: i64,
+    pub converted: i64,
+    pub gross: std::collections::HashMap<String, String>,
+    pub sales: i64,
+    pub visits: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceRecentItem {
+    pub amount: String,
+    pub currency: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(rename = "invoiceId")]
+    pub invoice_id: InvoiceId,
+    #[serde(rename = "paidAt")]
+    pub paid_at: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LinksCreateRequest {
     #[serde(rename = "cancelUrl", default, skip_serializing_if = "Option::is_none")]
     pub cancel_url: Option<String>,
@@ -4988,10 +5023,12 @@ pub struct MorAdmissionView {
 /// The identity verification; status is null until the registration is submitted.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MorAdmissionViewKyc {
+    /// `waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).
     #[serde(default)]
     pub status: Option<MorAdmissionViewKycStatus>,
 }
 
+/// `waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MorAdmissionViewKycStatus {
     #[default]
@@ -5003,6 +5040,8 @@ pub enum MorAdmissionViewKycStatus {
     Passed,
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "waived")]
+    Waived,
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
@@ -5252,7 +5291,15 @@ pub struct MorRegistration {
     /// What the business does and sells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.
     pub document: String,
+    /// A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.
+    #[serde(
+        rename = "documentPending",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub document_pending: Option<bool>,
     /// Contact e-mail of a registration saved before 2026-11-18; no longer asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -9771,10 +9818,17 @@ pub enum WebhookSubscriptionStatus {
     Unknown,
 }
 
-/// Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
+/// Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WithdrawalWaiver {
-    /// The short line beside the box (wd-v2 only).
+    /// The pay button's label.
+    #[serde(
+        rename = "buttonLabel",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub button_label: Option<String>,
+    /// The line under the pay button; it names `buttonLabel`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
     pub text: String,
