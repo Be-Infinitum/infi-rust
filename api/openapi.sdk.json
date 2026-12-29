@@ -16,9 +16,18 @@
     },
     "parameters": {
       "BuyerActionGrant": {
-        "description": "The single-use grant from `/portal/action-codes/verify`. Required on a code session; ignored for a `portal:write` merchant token.\n",
+        "description": "The single-use grant from `/portal/action-codes/verify`, asked for this action on this target. Required on a code session; ignored for a `portal:write` merchant token.\n",
         "in": "header",
         "name": "X-Buyer-Action-Grant",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "CheckoutDownloadSecret": {
+        "description": "The `downloadSecret` the session was opened with. The payment status carries `downloadUrl` only with it. Resuming, charging or acting on the session without it still works, and turns the download off on this page for good: the buyer gets the product by e-mail.\n",
+        "in": "header",
+        "name": "X-Checkout-Download-Secret",
         "required": false,
         "schema": {
           "type": "string"
@@ -127,7 +136,7 @@
         }
       },
       "IdempotencyKey": {
-        "description": "Client-supplied key for safe retries. The first response for a key is stored and replayed verbatim on any retry with the same key.\n",
+        "description": "Client-supplied key for safe retries. The first response for a key is stored and replayed, with `Idempotent-Replayed: true`, on any retry with the same key by the same caller (the same API key, or the same person), for at least 30 days. After that the key is new and the request runs again, except that a refund, a wallet credit or debit, an invoice, a checkout and a subscription keep their key: repeating it answers what it already created. Another caller, another route or another body answers 409 `idempotency_key_reused`, including a retry sent with a new API key after the old one was rotated. A secret shown once is never stored: the replay has the same resource without it.\n",
         "in": "header",
         "name": "Idempotency-Key",
         "required": false,
@@ -197,6 +206,15 @@
         "required": true,
         "schema": {
           "format": "uuid",
+          "type": "string"
+        }
+      },
+      "MorRegistrationIfMatch": {
+        "description": "The `registrationVersion` you read, quoted. When the registration, its draft or what the Account sells was saved since, it answers 412 `mor_registration_changed` and saves nothing. Absent, it saves over whatever is there.\n",
+        "in": "header",
+        "name": "If-Match",
+        "required": false,
+        "schema": {
           "type": "string"
         }
       },
@@ -578,6 +596,16 @@
           }
         },
         "description": "Lemon Squeezy's validate answer"
+      },
+      "MorRegistrationChanged": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        },
+        "description": "The registration was saved somewhere else since the version in `If-Match` (`mor_registration_changed`). Nothing was saved: read it again.\n"
       },
       "NotFound": {
         "content": {
@@ -972,6 +1000,17 @@
             "example": "2026-11-01",
             "type": "string"
           },
+          "destination": {
+            "description": "Where the payout goes, or went, even when removed since; null while it names none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AccountPayoutDestination"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "fee": {
             "example": "1.98",
             "nullable": true,
@@ -1090,7 +1129,56 @@
           "fee",
           "createdAt",
           "updatedAt",
-          "sentAt"
+          "sentAt",
+          "destination"
+        ],
+        "type": "object"
+      },
+      "AccountPayoutDestination": {
+        "properties": {
+          "accountMask": {
+            "example": "…3000",
+            "type": "string"
+          },
+          "asset": {
+            "enum": [
+              "usdt",
+              "usdc"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "currency": {
+            "description": "The bank account's currency; a wallet's is USD.",
+            "example": "EUR",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "bank",
+              "wallet"
+            ],
+            "type": "string"
+          },
+          "network": {
+            "enum": [
+              "tron",
+              "base",
+              "solana",
+              "ethereum",
+              "polygon",
+              "arbitrum"
+            ],
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "currency",
+          "asset",
+          "network",
+          "accountMask"
         ],
         "type": "object"
       },
@@ -1575,9 +1663,9 @@
             "type": "string"
           },
           "value": {
+            "$ref": "#/components/schemas/DecimalInput",
             "description": "Up to two decimals; a percent is above 0 and up to 100",
-            "example": "30",
-            "type": "string"
+            "example": "30"
           }
         },
         "required": [
@@ -2570,9 +2658,8 @@
       "Checkout": {
         "properties": {
           "affiliateCode": {
-            "description": "The affiliate the sale is attributed to",
-            "type": "string",
-            "when one was.": null
+            "description": "The affiliate the sale is attributed to, when one was.",
+            "type": "string"
           },
           "amountDue": {
             "type": "string"
@@ -2609,7 +2696,7 @@
             "$ref": "#/components/schemas/ProductId"
           },
           "status": {
-            "description": "The invoice's own status (`open`, `paid`, `void`, ...). There is no checkout status of its own.",
+            "description": "The invoice's own status (`open`, `paid`, `void`, ...). The first payment of a subscription is `pending` until it is made. There is no checkout status of its own.",
             "type": "string"
           },
           "successUrl": {
@@ -2734,7 +2821,7 @@
             "type": "string"
           },
           "withdrawalWaiver": {
-            "description": "The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.\n",
+            "description": "The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.\n",
             "type": "boolean"
           }
         },
@@ -2750,14 +2837,14 @@
             "type": "string"
           },
           "amount": {
-            "description": "A decimal string; overrides the product's published price.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "A decimal string; overrides the product's published price. A product that renews is charged its own price: another amount answers 422."
           },
           "cancelUrl": {
             "type": "string"
           },
           "currency": {
-            "description": "ISO 4217; defaults to the product's currency.",
+            "description": "ISO 4217; defaults to the product's currency. A product that renews takes no other.",
             "type": "string"
           },
           "customer": {
@@ -2902,6 +2989,7 @@
             "type": "string"
           },
           "total": {
+            "description": "What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.\n",
             "properties": {
               "amount": {
                 "description": "Decimal string.",
@@ -2993,7 +3081,7 @@
             "type": "string"
           },
           "couponCode": {
-            "description": "The coupon the second reminder offered, still applicable.",
+            "description": "The coupon the second reminder offered, still applicable; otherwise the one the session holds while it has no Order.\n",
             "type": "string"
           },
           "email": {
@@ -3205,6 +3293,26 @@
         ],
         "type": "object"
       },
+      "CheckoutSessionCoupon": {
+        "additionalProperties": false,
+        "description": "The coupon a payment-link session holds, or the one its Order was priced with. Absent when there is none. `totals` already count it.\n",
+        "properties": {
+          "code": {
+            "example": "PROMO10",
+            "type": "string"
+          },
+          "discount": {
+            "description": "What it takes off today's total; 0.00 when nothing is due today.",
+            "example": "10.00",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "discount"
+        ],
+        "type": "object"
+      },
       "CheckoutTotals": {
         "additionalProperties": false,
         "description": "Totals of a UK Ltd sale. Prices include tax (ADR 0021): `total` is what the buyer pays, before and after payment. `provisional` before payment: Stripe Tax finds the tax inside the price on the hosted page, from the buyer's location, so `tax` is null and `subtotal` equals `total`. `final` once paid: `subtotal` is the sale excluding tax and `tax` the part of the total that was tax.\n",
@@ -3277,7 +3385,7 @@
             "$ref": "#/components/schemas/CompanyConfigRevision"
           },
           "secrets": {
-            "description": "Signing secrets of the endpoints this apply created, shown once.",
+            "description": "Signing secrets of the endpoints this apply created, shown once. A retry with the same Idempotency-Key answers without them; rotate the endpoint's secret if the first response was lost.",
             "items": {
               "properties": {
                 "secret": {
@@ -3650,8 +3758,9 @@
         "type": "string"
       },
       "CompanyDecimal": {
-        "description": "A decimal number as a string; money is never a float.",
-        "pattern": "^-?[0-9]+(\\.[0-9]+)?$",
+        "description": "A decimal number as a string; money is never a float. No exponent, at most 22 digits before the point.",
+        "maxLength": 100,
+        "pattern": "^-?[0-9]{1,22}(\\.[0-9]+)?$",
         "type": "string"
       },
       "CompanyDocument": {
@@ -3955,8 +4064,8 @@
             ]
           },
           "factor": {
-            "description": "Wallet units drawn per metered unit: a positive decimal string with at most 8 decimal places. 1 means the meter draws its own wallet one for one.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Wallet units drawn per metered unit: a positive decimal string with at most 8 decimal places. 1 means the meter draws its own wallet one for one."
           },
           "meterId": {
             "description": "A meter on this product.",
@@ -4073,7 +4182,7 @@
             ]
           },
           "percentOff": {
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput"
           },
           "redeemBy": {
             "format": "date-time",
@@ -4263,9 +4372,13 @@
         "properties": {
           "amount": {
             "description": "Override; defaults to the product's published base price.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "cancelUrl": {
@@ -4347,9 +4460,13 @@
             ]
           },
           "basePrice": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "billingCycle": {
@@ -4362,6 +4479,17 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "commitmentAmount": {
+            "description": "The least a usage or subscription price bills per period. \"\" or \"0\" is none.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "currency": {
@@ -4386,6 +4514,13 @@
             "maxItems": 20,
             "type": "array"
           },
+          "grants": {
+            "description": "Units the first price credits, each cycle or on payment.",
+            "items": {
+              "$ref": "#/components/schemas/VersionGrant"
+            },
+            "type": "array"
+          },
           "guaranteeDays": {
             "description": "Refund window: a buyer's refund asked from the portal inside it is automatic; after it, the store decides. 7 (the CDC floor) when absent.",
             "maximum": 30,
@@ -4393,7 +4528,7 @@
             "type": "integer"
           },
           "key": {
-            "description": "Stable per-tenant natural key. Creating twice with the same key returns the same product rather than failing; pricing that differs from its current version is refused with 422 (`pricing_immutable`).",
+            "description": "Stable per-tenant natural key. Creating twice with the same key returns the same product rather than failing. Once the product was published, its price is only compared: pricing that differs from what its first price option sells is refused with 422 (`pricing_immutable`), and a newer draft is neither compared nor published.",
             "type": [
               "string",
               "null"
@@ -4407,6 +4542,13 @@
             "maxItems": 10,
             "type": "array"
           },
+          "meters": {
+            "description": "Meters to define on the product, for `usage` and `grants` to name.",
+            "items": {
+              "$ref": "#/components/schemas/InlineMeterSpec"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -4417,6 +4559,11 @@
               "null"
             ]
           },
+          "priceName": {
+            "description": "The name of the first price option, \"Mensal\" for one. \"Preço\" when absent.",
+            "maxLength": 60,
+            "type": "string"
+          },
           "pricingModel": {
             "enum": [
               "subscription",
@@ -4426,6 +4573,11 @@
             ],
             "type": "string"
           },
+          "publish": {
+            "default": false,
+            "description": "Put the product on sale with this price, in the same request.",
+            "type": "boolean"
+          },
           "purchaseButtonText": {
             "description": "The buy button's words. \"\" goes back to the element's default.",
             "maxLength": 40,
@@ -4434,12 +4586,25 @@
               "null"
             ]
           },
+          "trialDays": {
+            "description": "A free trial of 1 to 90 days, for a subscription only. 0 is none.",
+            "maximum": 90,
+            "minimum": 0,
+            "type": "integer"
+          },
           "type": {
             "enum": [
               "agent",
               "item"
             ],
             "type": "string"
+          },
+          "usage": {
+            "description": "The price of each meter the first price charges, for a usage or subscription product.",
+            "items": {
+              "$ref": "#/components/schemas/MeterUsagePrice"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -4561,6 +4726,41 @@
           "createdAt"
         ],
         "type": "object"
+      },
+      "CustomerBookEntry": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Customer"
+          },
+          {
+            "properties": {
+              "lastPurchaseAt": {
+                "description": "Null for who never bought.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "paid": {
+                "$ref": "#/components/schemas/CustomerPaid"
+              },
+              "products": {
+                "description": "What they bought, the product of the filter first, then the latest.",
+                "items": {
+                  "$ref": "#/components/schemas/CustomerProduct"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "lastPurchaseAt",
+              "products",
+              "paid"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "CustomerConvertedData": {
         "description": "Body of customer.converted. A confirmed payment converted this tenant customer. Emitted once on the lead-to-converted transition in the same transaction. Refunds and cancellation do not demote the customer. A merge may carry a historical conversion whose exact time is unknown.\n",
@@ -4685,6 +4885,103 @@
         ],
         "type": "object"
       },
+      "CustomerPaid": {
+        "description": "What a customer paid less what was given back, one entry per currency and never added up; the latest purchase's currency first. A currency given back whole is left out, unless it is the only one: then \"0.00\". Empty for who never paid.\n",
+        "items": {
+          "properties": {
+            "amount": {
+              "example": "139.00",
+              "type": "string"
+            },
+            "currency": {
+              "example": "USD",
+              "type": "string"
+            }
+          },
+          "required": [
+            "currency",
+            "amount"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      },
+      "CustomerProduct": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CustomerPurchase": {
+        "properties": {
+          "amount": {
+            "description": "What the purchase cost.",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "invoiceId": {
+            "$ref": "#/components/schemas/InvoiceId"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paymentId": {
+            "description": "Null for `paid_outside`.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PaymentId"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerProduct"
+            },
+            "type": "array"
+          },
+          "refunded": {
+            "description": "How much of it went back, a lost dispute included.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`paid_outside`: the merchant marked the invoice as paid outside Infi.",
+            "enum": [
+              "paid",
+              "partially_refunded",
+              "refunded",
+              "charged_back",
+              "paid_outside"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "paymentId",
+          "invoiceId",
+          "products",
+          "paidAt",
+          "status",
+          "currency",
+          "amount",
+          "refunded"
+        ],
+        "type": "object"
+      },
       "CustomerState": {
         "description": "Single-read customer view: the enrollment, every balance it holds, live subscriptions, and current-period usage.\nBREAKING (ADR 0054): `credit` is replaced by `balances`. It reported one hardcoded pool, and there is no default balance any more — a balance belongs to a declared meter, so the response names each one.\n",
         "properties": {
@@ -4800,6 +5097,13 @@
           "converted"
         ],
         "type": "object"
+      },
+      "DecimalInput": {
+        "description": "An amount, rate or quantity a request carries: a plain decimal string. No exponent (`1e2`), at most 22 digits before the point and 100 characters; anything else is 422 on the field.\n",
+        "example": "150.00",
+        "maxLength": 100,
+        "pattern": "^-?[0-9]{1,22}(\\.[0-9]+)?$",
+        "type": "string"
       },
       "DelegatedAccessConsentInput": {
         "additionalProperties": false,
@@ -5034,9 +5338,8 @@
             "type": "string"
           },
           "remaining": {
-            "description": "Decimal string",
-            "type": "string",
-            "what the grant still holds.": null
+            "description": "Decimal string, what the grant still holds.",
+            "type": "string"
           }
         },
         "required": [
@@ -5245,9 +5548,13 @@
           },
           "value": {
             "description": "Decimal string.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -5277,21 +5584,6 @@
           "url",
           "events",
           "isActive"
-        ],
-        "type": "object"
-      },
-      "FloatMetric": {
-        "properties": {
-          "delta": {
-            "type": "number"
-          },
-          "value": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "value",
-          "delta"
         ],
         "type": "object"
       },
@@ -5432,9 +5724,13 @@
           },
           "unitAmount": {
             "description": "Decimal string.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -5449,9 +5745,13 @@
         "properties": {
           "basePrice": {
             "description": "Decimal string. Money never crosses the wire as a float.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "billingCycle": {
@@ -5954,10 +6254,31 @@
         ]
       },
       "InvoiceRefData": {
-        "description": "Body of invoice.voided and invoice.uncollectible.",
+        "description": "Body of invoice.voided and invoice.uncollectible. The optional fields come only with an invoice.uncollectible Infi raised itself, for a bill unpaid long past its due date.\n",
         "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "endedSubscriptionIds": {
+            "description": "The subscriptions that ended with this bill. Absent when it ended none: a one-off bill, or subscriptions already canceled.\n",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionId"
+            },
+            "type": "array"
+          },
           "invoiceId": {
             "$ref": "#/components/schemas/InvoiceId"
+          },
+          "reason": {
+            "description": "Why Infi gave the bill up.",
+            "enum": [
+              "past_due"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "Decimal string. What was given up.",
+            "type": "string"
           }
         },
         "required": [
@@ -6225,9 +6546,8 @@
       "LicenseAnswer": {
         "properties": {
           "error": {
-            "description": "Lemon Squeezy's sentence",
+            "description": "Lemon Squeezy's sentence, or null",
             "nullable": true,
-            "or null": null,
             "type": "string"
           },
           "error_code": {
@@ -6454,6 +6774,13 @@
           "cardEnabled": {
             "type": "boolean"
           },
+          "coupon": {
+            "$ref": "#/components/schemas/CheckoutSessionCoupon"
+          },
+          "downloadSecret": {
+            "description": "Reads the purchase's download once it is paid, sent back as `X-Checkout-Download-Secret`. Only on the 201 that opened the session, never on a resumed one; keep it in the page's memory.\n",
+            "type": "string"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -6474,6 +6801,10 @@
           "product": {
             "$ref": "#/components/schemas/PaymentLinkProduct"
           },
+          "purchaseId": {
+            "$ref": "#/components/schemas/InvoiceId",
+            "description": "The session's Order, once a first charge made it. What the session sells, its coupon and its price are then fixed.\n"
+          },
           "sessionId": {
             "format": "uuid",
             "type": "string"
@@ -6491,7 +6822,8 @@
             "type": "boolean"
           },
           "totals": {
-            "$ref": "#/components/schemas/CheckoutTotals"
+            "$ref": "#/components/schemas/CheckoutTotals",
+            "description": "What the charge asks for today, with the session's coupon already taken off: zero on a free trial or a usage option. Once the Order exists, the Order's own.\n"
           },
           "unavailableReason": {
             "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
@@ -6540,6 +6872,7 @@
             "type": "string"
           },
           "subtotal": {
+            "description": "What is due today before the coupon; 0.00 on a free trial or a usage option.",
             "example": "100.00",
             "type": "string"
           },
@@ -6599,6 +6932,106 @@
           "status",
           "email",
           "expiresAt"
+        ],
+        "type": "object"
+      },
+      "LinkPerformance": {
+        "properties": {
+          "daily": {
+            "additionalProperties": {
+              "properties": {
+                "sales": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "visits",
+                "sales"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "links": {
+            "additionalProperties": {
+              "properties": {
+                "buyers": {
+                  "type": "integer"
+                },
+                "converted": {
+                  "type": "integer"
+                },
+                "gross": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object"
+                },
+                "sales": {
+                  "type": "integer"
+                },
+                "visits": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "visits",
+                "converted",
+                "buyers",
+                "sales",
+                "gross"
+              ],
+              "type": "object"
+            },
+            "type": "object"
+          },
+          "recent": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "invoiceId": {
+                  "$ref": "#/components/schemas/InvoiceId"
+                },
+                "paidAt": {
+                  "format": "date-time",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "invoiceId",
+                "paidAt",
+                "email",
+                "currency",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "since",
+          "links",
+          "daily",
+          "recent"
         ],
         "type": "object"
       },
@@ -6711,6 +7144,22 @@
             "format": "uuid",
             "type": "string"
           },
+          "pendingCredit": {
+            "description": "What corrections took off bills already charged and no later bill gave back yet. Each next bill of the subscription takes off as much of it as it can hold, down to zero. It does not depend on `from` and `to`, and stays here when the subscription ends first. Absent when there is none.\n",
+            "properties": {
+              "amount": {
+                "type": "string"
+              },
+              "currency": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "amount",
+              "currency"
+            ],
+            "type": "object"
+          },
           "totalAmount": {
             "type": [
               "string",
@@ -6722,6 +7171,10 @@
           },
           "unit": {
             "type": "string"
+          },
+          "withoutSubscription": {
+            "description": "The part of `totalValue` no bill will charge. It happened while no subscription of the customer was in force to carry it (before a payment, in a pause, after the end, or under a subscription that sells no usage), or the subscription that carried it was canceled before billing it, late usage included. Below zero it is a correction that came after the end. Absent when there is none.\n",
+            "type": "string"
           }
         },
         "required": [
@@ -6730,6 +7183,51 @@
           "unit",
           "totalValue",
           "eventCount"
+        ],
+        "type": "object"
+      },
+      "MeterUsagePrice": {
+        "description": "The price of one of the product's meters, by the meter's name.",
+        "properties": {
+          "dimensions": {
+            "$ref": "#/components/schemas/PriceDimensions"
+          },
+          "meter": {
+            "description": "The `name` of a meter of the product.",
+            "type": "string"
+          },
+          "model": {
+            "enum": [
+              "per_unit",
+              "tiered",
+              "volume",
+              "package"
+            ],
+            "type": "string"
+          },
+          "tiers": {
+            "description": "Bands for tiered, volume and package ({upTo, unitAmount, flatAmount, size}).",
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "unitAmount": {
+            "description": "Decimal string, for per_unit.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "meter",
+          "model"
         ],
         "type": "object"
       },
@@ -6982,11 +7480,13 @@
             "description": "The identity verification; status is null until the registration is submitted.",
             "properties": {
               "status": {
+                "description": "`waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).",
                 "enum": [
                   "skipped",
                   "pending",
                   "passed",
                   "failed",
+                  "waived",
                   null
                 ],
                 "type": [
@@ -7056,6 +7556,22 @@
               }
             ]
           },
+          "registrationDraft": {
+            "description": "What the Account typed since and has not completed, newer than `registration`; null when nothing is waiting.\n",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MorRegistrationDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "registrationVersion": {
+            "description": "Goes up on every write of the registration, its draft and what the Account sells. Send it back in `If-Match` when saving.\n",
+            "format": "int64",
+            "type": "integer"
+          },
           "seller": {
             "oneOf": [
               {
@@ -7074,6 +7590,8 @@
           "policy",
           "eligibility",
           "registration",
+          "registrationDraft",
+          "registrationVersion",
           "kyc",
           "marginOffer"
         ],
@@ -7213,7 +7731,7 @@
             "type": "string"
           },
           "sells": {
-            "description": "Every kind the Account sells. A prohibited kind among them blocks.",
+            "description": "Every kind the Account sells. A prohibited kind among them blocks; none takes the answer back.\n",
             "items": {
               "enum": [
                 "digital_downloads",
@@ -7232,7 +7750,6 @@
               ],
               "type": "string"
             },
-            "minItems": 1,
             "type": "array"
           }
         },
@@ -7466,9 +7983,13 @@
             "type": "string"
           },
           "document": {
+            "description": "Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.",
             "maxLength": 40,
-            "minLength": 3,
             "type": "string"
+          },
+          "documentPending": {
+            "description": "A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.\n",
+            "type": "boolean"
           },
           "email": {
             "description": "Contact e-mail of a registration saved before 2026-11-18; no longer asked.",
@@ -7504,8 +8025,139 @@
         ],
         "type": "object"
       },
+      "MorRegistrationDraft": {
+        "additionalProperties": false,
+        "description": "A registration still being filled in; every field is optional and kept as typed.",
+        "properties": {
+          "country": {
+            "description": "ISO 3166-1 alpha-2",
+            "pattern": "^[A-Za-z]{2}$",
+            "type": "string"
+          },
+          "description": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "document": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "documentPending": {
+            "type": "boolean"
+          },
+          "entityType": {
+            "enum": [
+              "individual",
+              "company"
+            ],
+            "type": "string"
+          },
+          "legalName": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "step": {
+            "description": "The question the person stopped at, where the screen resumes.",
+            "enum": [
+              "who",
+              "details",
+              "business"
+            ],
+            "type": "string"
+          },
+          "storeName": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "website": {
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MorSaleReturn": {
+        "description": "One refund or bank dispute of a sale and what it cost the Account, as the book recorded it. Amounts are in the sale's currency, except `disputeFee`.\n",
+        "properties": {
+          "amount": {
+            "description": "What goes back to the buyer, or what they dispute.",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cardFee": {
+            "description": "The part of Stripe's fee on the sale that stays with the Account (ADR 0020, 0023), inside `taken`. Null until Stripe reports the fee.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disputeFee": {
+            "description": "What Stripe charged for the dispute, won or lost, apart from `taken`. Null on a refund, and until Stripe reports it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "disputeFeeCurrency": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "refund",
+              "dispute"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "A refund is `pending` until the provider confirms it, then `done`, or `failed` when no later refund replaced it. A dispute is `open` until the bank decides it: `won` or `lost` by the Account.\n",
+            "enum": [
+              "pending",
+              "done",
+              "failed",
+              "open",
+              "won",
+              "lost"
+            ],
+            "type": "string"
+          },
+          "taken": {
+            "description": "What left the Account's balance for it: its share of the sale and `cardFee`. 0.00 while a refund is pending and once a dispute is won. Null when the sale never entered the balance.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "at",
+          "amount",
+          "taken",
+          "cardFee",
+          "disputeFee",
+          "disputeFeeCurrency"
+        ],
+        "type": "object"
+      },
       "MorSaleSplit": {
         "properties": {
+          "charged": {
+            "description": "What the buyer paid",
+            "tax included.": null,
+            "type": "string"
+          },
           "commission": {
             "description": "What the sale's affiliate earned, out of what the Account is owed; 0.00 without one.",
             "type": "string"
@@ -7519,8 +8171,7 @@
             ]
           },
           "consideration": {
-            "after the affiliate's commission.": null,
-            "description": "What the Account is owed for the sale",
+            "description": "What the Account is owed for the sale, after the affiliate's commission.",
             "type": "string"
           },
           "currency": {
@@ -7542,12 +8193,33 @@
           "held": {
             "type": "boolean"
           },
+          "keptNow": {
+            "description": "`net` less everything `returns` took: what the Account has of the sale today, paid out or not. Negative when the sale left the Account owing. Null while `net` or any part of it is unknown. A dispute fee charged in another currency is not in it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "margin": {
             "description": "Infi's margin.",
             "type": "string"
           },
+          "marginFixed": {
+            "description": "The fixed part of `margin`; the rest is `marginPercent` of `charged`. Null when the fee has none, or was capped at the sale and the two no longer add up to it.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "marginPercent": {
-            "description": "The percentage the sale was booked at (ADR 0084).",
+            "description": "The percentage the sale was booked at (ADR 0084). Null while held for a fee not fully set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "net": {
+            "description": "What the Account keeps of the sale: `consideration`, less Stripe's fee when it is passed through. Null while held, or while that fee is not known. Refunds and disputes after the sale are not taken off: see `keptNow`.\n",
             "type": [
               "string",
               "null"
@@ -7564,20 +8236,61 @@
             "description": "The seller bears Stripe's real fee on this sale (ADR 0087).",
             "type": "boolean"
           },
+          "reservePercent": {
+            "description": "The share of the sale that waits until `reserveUntil` (ADR 0027). Null without a reserve.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reserveUntil": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "returns": {
+            "description": "The sale's refunds and bank disputes, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/MorSaleReturn"
+            },
+            "type": "array"
+          },
           "sale": {
             "description": "Charged total without tax.",
             "type": "string"
+          },
+          "tax": {
+            "description": "The tax inside the charged total.",
+            "type": "string"
+          },
+          "taxCountry": {
+            "description": "The ISO country the tax was charged for: the buyer's billing one, which may not be the `buyerCountry` they declared at checkout. Null when none was recorded.\n",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "currency",
+          "charged",
+          "tax",
+          "taxCountry",
           "sale",
           "margin",
+          "marginFixed",
           "commission",
           "consideration",
+          "net",
+          "keptNow",
+          "returns",
           "held",
           "processorFeePassThrough",
-          "processorFee"
+          "processorFee",
+          "reservePercent",
+          "reserveUntil"
         ],
         "type": "object"
       },
@@ -7745,9 +8458,13 @@
           },
           "unitAmount": {
             "description": "Decimal string, for per_unit.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -7757,116 +8474,537 @@
         ],
         "type": "object"
       },
+      "OverviewCatalogue": {
+        "properties": {
+          "month": {
+            "$ref": "#/components/schemas/OverviewCatalogueMonth"
+          },
+          "products": {
+            "description": "At most 500.",
+            "items": {
+              "$ref": "#/components/schemas/OverviewCatalogueProduct"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many products there are.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "total",
+          "products"
+        ],
+        "type": "object"
+      },
+      "OverviewCatalogueMonth": {
+        "properties": {
+          "previousUntil": {
+            "description": "The last day of last month the comparison counts.",
+            "format": "date",
+            "type": "string"
+          },
+          "start": {
+            "description": "The first day of the month the sales are of.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "previousUntil"
+        ],
+        "type": "object"
+      },
+      "OverviewCatalogueProduct": {
+        "properties": {
+          "billingCycle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaxCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "linkable": {
+            "description": "Whether a payment link can sell it. False when nothing is published, and when it is charged by use with no billing cycle.\n",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "otherCurrencies": {
+            "description": "What it sold this month in another currency, never added to sold.",
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "paymentLinkUrl": {
+            "description": "The oldest active payment link that sells a price on offer. Null when there is none. Whether the product passed its review is at GET /account/mor/product-reviews.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "The lowest price a buyer is offered. Hidden options count only when the product has no other. Null when nothing is published, or when it is charged only by what is used.\n",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pricingModel": {
+            "enum": [
+              "subscription",
+              "usage",
+              "one_time",
+              "prepaid"
+            ],
+            "type": "string"
+          },
+          "published": {
+            "description": "Whether an option not archived has a published version, so the product can be sold.\n",
+            "type": "boolean"
+          },
+          "sales": {
+            "description": "How many sales this month.",
+            "type": "integer"
+          },
+          "severalPrices": {
+            "description": "Whether buyers are offered other prices too.",
+            "type": "boolean"
+          },
+          "sold": {
+            "description": "What it sold this month in dollars, less what was refunded.",
+            "type": "string"
+          },
+          "status": {
+            "description": "active or archived.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "imageUrl",
+          "category",
+          "published",
+          "linkable",
+          "pricingModel",
+          "price",
+          "currency",
+          "billingCycle",
+          "severalPrices",
+          "sold",
+          "otherCurrencies",
+          "sales",
+          "paymentLinkUrl"
+        ],
+        "type": "object"
+      },
       "OverviewMetrics": {
         "properties": {
           "activeSubs": {
             "$ref": "#/components/schemas/IntMetric"
           },
-          "activity": {
-            "items": {
-              "properties": {
-                "action": {
-                  "type": "string"
-                },
-                "id": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string"
-                },
-                "time": {
-                  "type": "string"
-                }
+          "countries": {
+            "description": "Every country the Account ever sold to.",
+            "properties": {
+              "latest": {
+                "description": "The country that bought for the first time most recently.",
+                "oneOf": [
+                  {
+                    "properties": {
+                      "code": {
+                        "pattern": "^[A-Z]{2}$",
+                        "type": "string"
+                      },
+                      "newThisMonth": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "code",
+                      "newThisMonth"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
-              "required": [
-                "id",
-                "action",
-                "source",
-                "time"
-              ],
-              "type": "object"
+              "total": {
+                "type": "integer"
+              }
             },
+            "required": [
+              "total",
+              "latest"
+            ],
+            "type": "object"
+          },
+          "hasProduct": {
+            "description": "A product was published once, archived since or not.",
+            "type": "boolean"
+          },
+          "hasSales": {
+            "description": "A buyer paid once, refunded since or not.",
+            "type": "boolean"
+          },
+          "latestSales": {
+            "items": {
+              "$ref": "#/components/schemas/OverviewSale"
+            },
+            "maxItems": 4,
             "type": "array"
           },
-          "arpu": {
-            "$ref": "#/components/schemas/MoneyMetric"
-          },
-          "arr": {
-            "$ref": "#/components/schemas/MoneyMetric"
-          },
-          "avgUsagePerAccount": {
-            "$ref": "#/components/schemas/MoneyMetric"
-          },
-          "billingDisputes": {
-            "$ref": "#/components/schemas/IntMetric"
-          },
-          "chartData": {
-            "items": {
-              "properties": {
-                "date": {
-                  "type": "string"
-                },
-                "revenue": {
-                  "type": "number"
-                },
-                "tokens": {
-                  "type": "number"
-                }
-              },
-              "required": [
-                "date",
-                "revenue",
-                "tokens"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "churnRate": {
-            "$ref": "#/components/schemas/FloatMetric"
-          },
-          "daysToReconcile": {
-            "$ref": "#/components/schemas/FloatMetric"
-          },
-          "expansionRevenue": {
-            "$ref": "#/components/schemas/MoneyMetric"
+          "month": {
+            "$ref": "#/components/schemas/OverviewMonth"
           },
           "mrr": {
             "$ref": "#/components/schemas/MoneyMetric"
           },
-          "nrr": {
-            "$ref": "#/components/schemas/FloatMetric"
-          },
           "payingCustomers": {
             "$ref": "#/components/schemas/IntMetric"
           },
+          "products": {
+            "description": "On sale now, the ones that sold most this month first.",
+            "items": {
+              "$ref": "#/components/schemas/OverviewProduct"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
           "revenue": {
             "$ref": "#/components/schemas/MoneyMetric"
-          },
-          "tokensMetered": {
-            "$ref": "#/components/schemas/MoneyMetric"
-          },
-          "toolCalls": {
-            "$ref": "#/components/schemas/IntMetric"
           }
         },
         "required": [
           "revenue",
           "mrr",
-          "arr",
-          "arpu",
-          "expansionRevenue",
           "activeSubs",
           "payingCustomers",
-          "tokensMetered",
-          "toolCalls",
-          "avgUsagePerAccount",
-          "nrr",
-          "churnRate",
-          "billingDisputes",
-          "daysToReconcile",
-          "chartData",
-          "activity"
+          "hasProduct",
+          "hasSales",
+          "month",
+          "countries",
+          "latestSales",
+          "products"
+        ],
+        "type": "object"
+      },
+      "OverviewMonth": {
+        "description": "The month so far, in `currency`. Sales in another currency are in `otherCurrencies` and in no total.",
+        "properties": {
+          "countries": {
+            "description": "Countries that bought this month.",
+            "type": "integer"
+          },
+          "currency": {
+            "example": "USD",
+            "type": "string"
+          },
+          "days": {
+            "description": "One point per day until today, each with the total sold from day 1 to it.",
+            "items": {
+              "properties": {
+                "date": {
+                  "format": "date",
+                  "type": "string"
+                },
+                "total": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "date",
+                "total"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "end": {
+            "format": "date",
+            "type": "string"
+          },
+          "otherCurrencies": {
+            "items": {
+              "properties": {
+                "amount": {
+                  "type": "string"
+                },
+                "currency": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "currency",
+                "amount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "previousUntil": {
+            "description": "Last month's day the deltas compare up to, both months counted from day 1.",
+            "format": "date",
+            "type": "string"
+          },
+          "sales": {
+            "description": "Number of sales, in every currency.",
+            "type": "integer"
+          },
+          "salesDelta": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "sold": {
+            "example": "620.00",
+            "type": "string"
+          },
+          "soldDelta": {
+            "description": "Whole percentage; null when nothing sold in last month's stretch.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "start": {
+            "format": "date",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "today",
+          "previousUntil",
+          "currency",
+          "sold",
+          "soldDelta",
+          "otherCurrencies",
+          "sales",
+          "salesDelta",
+          "countries",
+          "days"
+        ],
+        "type": "object"
+      },
+      "OverviewProduct": {
+        "properties": {
+          "billingCycle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TaxCategory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProductId"
+          },
+          "imageUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "salesThisMonth": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "imageUrl",
+          "category",
+          "price",
+          "currency",
+          "billingCycle",
+          "salesThisMonth"
+        ],
+        "type": "object"
+      },
+      "OverviewProductBuyer": {
+        "properties": {
+          "amount": {
+            "description": "The product's part of their latest purchase of it, less what was refunded.",
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "customerId": {
+            "$ref": "#/components/schemas/CustomerId"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "partlyRefunded": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "customerId",
+          "name",
+          "amount",
+          "currency",
+          "paidAt",
+          "partlyRefunded"
+        ],
+        "type": "object"
+      },
+      "OverviewProductPage": {
+        "properties": {
+          "buyers": {
+            "description": "How many people bought it",
+            "ever.": null,
+            "type": "integer"
+          },
+          "latestBuyers": {
+            "description": "The five latest, each once.",
+            "items": {
+              "$ref": "#/components/schemas/OverviewProductBuyer"
+            },
+            "type": "array"
+          },
+          "month": {
+            "$ref": "#/components/schemas/OverviewCatalogueMonth"
+          },
+          "product": {
+            "$ref": "#/components/schemas/OverviewCatalogueProduct"
+          },
+          "salesChange": {
+            "description": "How many sales more than in the same stretch of last month, or fewer when negative. Null when nothing sold in it.\n",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "month",
+          "product",
+          "salesChange",
+          "buyers",
+          "latestBuyers"
+        ],
+        "type": "object"
+      },
+      "OverviewSale": {
+        "properties": {
+          "amount": {
+            "description": "What the buyer paid, less refunds.",
+            "type": "string"
+          },
+          "buyerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "pattern": "^[A-Z]{2}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "paymentId": {
+            "$ref": "#/components/schemas/PaymentId"
+          },
+          "productName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "paymentId",
+          "buyerName",
+          "country",
+          "productName",
+          "amount",
+          "currency",
+          "paidAt"
         ],
         "type": "object"
       },
@@ -7875,8 +9013,58 @@
           "amount": {
             "type": "string"
           },
+          "attempt": {
+            "description": "What became of a payment that failed, or that the buyer did not finish yet. On GET /billing/payments/{paymentID} only, while the status is `failed` or `pending`. `pending` with `linkActive` false: the link was turned off, so a card that was not sent yet no longer can be, and only a payment already under way still arrives.\n",
+            "properties": {
+              "linkActive": {
+                "type": "boolean"
+              },
+              "linkId": {
+                "description": "The payment link the buyer tried on. Null outside a checkout.",
+                "format": "uuid",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "paidPaymentId": {
+                "description": "The payment that settled it afterwards, when the buyer bought after all.",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/PaymentId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "reminderDue": {
+                "description": "Another reminder can still go out: the checkout is open, the buyer did not ask to stop and the link has reminders on.",
+                "type": "boolean"
+              },
+              "remindersOn": {
+                "description": "The link's reminder setting now.",
+                "type": "boolean"
+              },
+              "remindersSent": {
+                "description": "Reminders that really went out to the buyer.",
+                "maximum": 2,
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "linkId",
+              "linkActive",
+              "remindersOn",
+              "remindersSent",
+              "reminderDue",
+              "paidPaymentId"
+            ],
+            "type": "object"
+          },
           "buyerCountry": {
-            "description": "ISO 3166-1 alpha-2 country the buyer paid from, as the checkout recorded it. On the tenant payment list only; absent when no checkout recorded a country.\n",
+            "description": "ISO 3166-1 alpha-2 country the buyer paid from, as the checkout recorded it. On the tenant payment reads only; absent when no checkout recorded a country.\n",
             "pattern": "^[A-Z]{2}$",
             "type": "string"
           },
@@ -7888,6 +9076,10 @@
             "type": "string"
           },
           "currency": {
+            "type": "string"
+          },
+          "duplicateOf": {
+            "description": "ID of the payment that had already paid the same Order when this one was confirmed; absent on any other. A duplicate is refunded and never counted as sold. On the tenant's payment list and single read only.\n",
             "type": "string"
           },
           "failedAt": {
@@ -7938,6 +9130,10 @@
               "card",
               "moonpay"
             ],
+            "type": "string"
+          },
+          "netAmount": {
+            "description": "`amount` less `refundedAmount`, present whenever that is, on the tenant's payment list and single read. For a confirmed payment that repeats no other, it is what the payments summary counts as sold.\n",
             "type": "string"
           },
           "payer": {
@@ -7993,6 +9189,56 @@
           "refundedAmount": {
             "description": "Total succeeded, non-reversed refunds so far, as a decimal string; absent when nothing was refunded. Partial refunds leave payment status `confirmed`; only a fully refunded aggregate sets `refunded`. Present on tenant-facing reads only.\n",
             "type": "string"
+          },
+          "sale": {
+            "description": "What the payment sold. On GET /billing/payments/{paymentID} only.",
+            "properties": {
+              "guaranteeEndsAt": {
+                "description": "When the buyer's refund window closes. Null before the payment and when the sale has none, as a renewal.\n",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payableFrom": {
+                "description": "The first moment the sale can enter a payout: the minimum delay or the guarantee, whichever is longer. Null before the payment.\n",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "productId": {
+                "description": "Null on a bill that names no product.",
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ProductId"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "productName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "renewal": {
+                "description": "The payment renewed a subscription.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "productId",
+              "productName",
+              "renewal",
+              "guaranteeEndsAt",
+              "payableFrom"
+            ],
+            "type": "object"
           },
           "status": {
             "enum": [
@@ -8053,6 +9299,51 @@
           "invoiceId",
           "amount",
           "currency"
+        ],
+        "type": "object"
+      },
+      "PaymentCurrencyTotals": {
+        "properties": {
+          "currency": {
+            "example": "USD",
+            "type": "string"
+          },
+          "payments": {
+            "type": "integer"
+          },
+          "pending": {
+            "example": "49.90",
+            "type": "string"
+          },
+          "pendingPayments": {
+            "type": "integer"
+          },
+          "problem": {
+            "description": "What failed or was charged back.",
+            "example": "0.00",
+            "type": "string"
+          },
+          "problemPayments": {
+            "type": "integer"
+          },
+          "sales": {
+            "type": "integer"
+          },
+          "sold": {
+            "description": "Confirmed payments less what was refunded. A payment that repeats another of the same Order is not a sale.\n",
+            "example": "297.00",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "payments",
+          "sales",
+          "sold",
+          "pendingPayments",
+          "pending",
+          "problemPayments",
+          "problem"
         ],
         "type": "object"
       },
@@ -8123,6 +9414,9 @@
               "string",
               "null"
             ]
+          },
+          "offer": {
+            "$ref": "#/components/schemas/PaymentLinkOffer"
           },
           "optionId": {
             "description": "The price option the link sells (ADR 0062). Without a productVersionId, the link sells the option's current version at pay time, and stops selling when the option is archived.\n",
@@ -8205,8 +9499,7 @@
             "type": "string"
           },
           "price": {
-            "a decimal string.": null,
-            "description": "The option's current base price",
+            "description": "The option's current base price, a decimal string.",
             "type": "string"
           },
           "pricingModel": {
@@ -8265,8 +9558,60 @@
         ],
         "type": "object"
       },
+      "PaymentLinkOffer": {
+        "description": "What a link that sells one option charges now, as the checkout resolves it. On the link lists only; absent when that price is no longer sold, and on a link with `choices`.\n",
+        "properties": {
+          "billingCycle": {
+            "enum": [
+              "weekly",
+              "monthly",
+              "annual",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "fixed": {
+            "description": "True on a link that keeps the price it was made with (`productVersionId`); false on one that follows the product's current price.\n",
+            "type": "boolean"
+          },
+          "price": {
+            "description": "Decimal string; null when the price is by usage.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "pricingModel": {
+            "enum": [
+              "subscription",
+              "one_time",
+              "usage",
+              "prepaid"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "price",
+          "currency",
+          "billingCycle",
+          "pricingModel",
+          "fixed"
+        ],
+        "type": "object"
+      },
       "PaymentLinkProduct": {
         "properties": {
+          "accessByEmail": {
+            "description": "Once paid, Infi e-mails the buyer what opens the product: its download link or its license key. False, the merchant hands the access over.\n",
+            "type": "boolean"
+          },
           "billingCycle": {
             "description": "Billing cycle of the same resolved version as price. Absent for a one-time offer.",
             "enum": [
@@ -8513,7 +9858,8 @@
             "type": "boolean"
           },
           "totals": {
-            "$ref": "#/components/schemas/CheckoutTotals"
+            "$ref": "#/components/schemas/CheckoutTotals",
+            "description": "Absent while the buyer's country is unknown, as it is on the link's own read: the session's answer carries it (LinkCheckoutSession), zero on a free trial or a usage option.\n"
           },
           "unavailableReason": {
             "description": "Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).\n",
@@ -9162,7 +10508,9 @@
             ],
             "type": "string"
           },
-          "free": {},
+          "free": {
+            "description": "A boolean, or a limit: a JSON number from 0 up with at most 22 digits before the point (1e3 is 1000), null for unlimited."
+          },
           "key": {
             "type": "string"
           },
@@ -9173,7 +10521,9 @@
               "null"
             ]
           },
-          "scale": {},
+          "scale": {
+            "description": "A boolean, or a limit: a JSON number from 0 up with at most 22 digits before the point (1e3 is 1000), null for unlimited."
+          },
           "type": {
             "enum": [
               "boolean",
@@ -9198,7 +10548,7 @@
             "type": "string"
           },
           "buyUrl": {
-            "description": "Path of the public checkout where the buyer can buy more of this balance: /pay/{slug}/links/{token}, the store's active link to a credit package granting this meter. Absent when the store sells none.",
+            "description": "Full address of the public checkout where the buyer can buy more of this balance: the store's active link to a credit package granting this meter. Absent when the store sells none.",
             "type": "string"
           },
           "consumedLastPeriod": {
@@ -9334,8 +10684,11 @@
             "type": "string"
           },
           "payUrl": {
-            "description": "Path of the public checkout for this invoice: /pay/{slug}/invoices/{id}.",
+            "description": "The public checkout of this invoice: the path /pay/{slug}/invoices/{id}, or the page's full address in `StorePurchases`.",
             "type": "string"
+          },
+          "subscriptionId": {
+            "$ref": "#/components/schemas/SubscriptionId"
           },
           "total": {
             "description": "Decimal.",
@@ -9593,11 +10946,18 @@
           "card": {
             "$ref": "#/components/schemas/PortalCard"
           },
+          "currency": {
+            "type": "string"
+          },
           "id": {
             "$ref": "#/components/schemas/SubscriptionId"
           },
           "nextBillingDate": {
             "format": "date-time",
+            "type": "string"
+          },
+          "price": {
+            "description": "Decimal; what each period costs before usage. Absent when it is all usage.",
             "type": "string"
           },
           "productName": {
@@ -9826,9 +11186,13 @@
                 },
                 "unitAmount": {
                   "description": "Decimal string; required for per_unit.",
-                  "type": [
-                    "string",
-                    "null"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/DecimalInput"
+                    },
+                    {
+                      "type": "null"
+                    }
                   ]
                 },
                 "value": {
@@ -9893,9 +11257,13 @@
             "type": "array"
           },
           "unitAmount": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -9911,6 +11279,14 @@
           "archived": {
             "description": "Sells to nobody new.",
             "type": "boolean"
+          },
+          "draft": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Version"
+              }
+            ],
+            "description": "The price of an option never published: nobody buys it, and publishing sells all of it. Absent once the option has a `version`.\n"
           },
           "hidden": {
             "description": "Left off the store page and the product page; it still sells through its own link.",
@@ -9932,7 +11308,7 @@
             "type": "integer"
           },
           "usage": {
-            "description": "What the current version charges per meter (its meter prices).",
+            "description": "What the current version, or the `draft`, charges per meter (its meter prices).",
             "items": {
               "$ref": "#/components/schemas/Price"
             },
@@ -9957,9 +11333,13 @@
         "properties": {
           "basePrice": {
             "description": "Decimal string.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "billingCycle": {
@@ -9976,9 +11356,13 @@
           },
           "commitmentAmount": {
             "description": "The least a usage or subscription option bills per period (#432). Usage that bills less is topped up by one `commitment` line; nothing rolls over. On an edit, absent keeps it and \"\" or \"0\" removes it.\n",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "currency": {
@@ -10043,27 +11427,39 @@
         "properties": {
           "flatAmount": {
             "description": "Decimal string added when the band is used.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "size": {
             "description": "Units per package; package model only.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "unitAmount": {
-            "description": "Decimal string. Required.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Decimal string. Required."
           },
           "upTo": {
             "description": "Inclusive cumulative upper bound, decimal string. Absent or null: the unbounded last band.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -10356,9 +11752,13 @@
       "ProductDraftPricing": {
         "properties": {
           "basePrice": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "billingCycle": {
@@ -10458,8 +11858,8 @@
         "additionalProperties": false,
         "properties": {
           "quantity": {
-            "description": "Positive whole quantity of service units.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Positive whole quantity of service units."
           },
           "unit": {
             "maxLength": 100,
@@ -10489,8 +11889,8 @@
             "type": "string"
           },
           "unitAmount": {
-            "description": "Nonnegative decimal with at most eight fractional places.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Nonnegative decimal with at most eight fractional places."
           },
           "valueProperty": {
             "description": "Optional integration metadata. Metering sums each event's value; this does not extract an arbitrary JSON field.",
@@ -10520,9 +11920,13 @@
             ]
           },
           "basePrice": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "billingCycle": {
@@ -10729,6 +12133,11 @@
         "additionalProperties": false,
         "description": "Safe public polling projection. It intentionally excludes PSP references, payer identity, decline details and transient browser-action material.\n",
         "properties": {
+          "downloadUrl": {
+            "description": "Where the buyer downloads what this payment bought. Whoever holds it downloads the product. Only the checkout session's payment status carries it, to the page that opened the session and sends its `X-Checkout-Download-Secret`, while the payment is `confirmed` and for one hour after it; an invoice's payment status never does, because an invoice's address is shared as a receipt. Absent when the product has nothing to download or the access was revoked.\n",
+            "format": "uri",
+            "type": "string"
+          },
           "id": {
             "$ref": "#/components/schemas/PaymentId"
           },
@@ -10815,8 +12224,7 @@
       "PublicSubscription": {
         "properties": {
           "amount": {
-            "a decimal string.": null,
-            "description": "The option's recurring price",
+            "description": "The option's recurring price, a decimal string.",
             "type": "string"
           },
           "billingCycle": {
@@ -10965,6 +12373,85 @@
         },
         "type": "object"
       },
+      "Purchase": {
+        "properties": {
+          "coverUrl": {
+            "description": "The product's first image.",
+            "type": "string"
+          },
+          "downloads": {
+            "items": {
+              "$ref": "#/components/schemas/PortalDownload"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The order's, the subscription's, or the key's own id.",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "one_time",
+              "subscription"
+            ],
+            "type": "string"
+          },
+          "licenses": {
+            "items": {
+              "$ref": "#/components/schemas/License"
+            },
+            "type": "array"
+          },
+          "orders": {
+            "description": "Paid charges, newest first: one per period on a subscription.",
+            "items": {
+              "$ref": "#/components/schemas/PortalOrder"
+            },
+            "type": "array"
+          },
+          "productNames": {
+            "description": "One per product; empty on a charge that names none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "purchasedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/PortalSubscription"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "productNames",
+          "purchasedAt",
+          "orders",
+          "downloads",
+          "licenses"
+        ],
+        "type": "object"
+      },
+      "PurchasesSession": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "maskedEmail": {
+            "example": "a***@example.com",
+            "type": "string"
+          }
+        },
+        "required": [
+          "maskedEmail",
+          "expiresAt"
+        ],
+        "type": "object"
+      },
       "PutDeliverableRequest": {
         "properties": {
           "contentType": {
@@ -11025,12 +12512,12 @@
             "type": "string"
           },
           "quantity": {
-            "description": "Units bought each time (decimal, more than 0).",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Units bought each time (decimal, more than 0)."
           },
           "threshold": {
-            "description": "Buy when the balance falls below this many units (decimal, 0 or more).",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Buy when the balance falls below this many units (decimal, 0 or more)."
           }
         },
         "required": [
@@ -11121,9 +12608,13 @@
             "default": []
           },
           "unitAmount": {
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -11170,6 +12661,10 @@
           "held": {
             "type": "string"
           },
+          "nextPays": {
+            "description": "Only while not requestPayouts: what the next fortnightly payout pays of what is released by now, after the debt or the credit (`receivable`); zero when the debt takes it all. Debt in another currency is not counted: the run may take it too, at the rate of that moment.",
+            "type": "string"
+          },
           "paid": {
             "description": "Transferred by BR provider; UK lifetime sent beneficiary amount in its actual currency.",
             "type": "string"
@@ -11188,15 +12683,31 @@
             "type": "string"
           },
           "releasable": {
-            "description": "Only while requestPayouts: what a request would pay now, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).",
+            "description": "What a payout made now would take, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).",
+            "type": "string"
+          },
+          "releasing": {
+            "description": "The rest of pending, which is not released yet. releasable + reserveOnRequest + releasing = pending.",
+            "type": "string"
+          },
+          "requestPays": {
+            "description": "Only while requestPayouts: what a request would pay now, after the debt or the credit (`receivable`); zero when the debt takes it all. Refused all the same while a payout in the currency is open.",
             "type": "string"
           },
           "reserve": {
             "nullable": true,
             "type": "string"
           },
+          "reserveOnRequest": {
+            "description": "What that same payout would hold as the reserve.",
+            "type": "string"
+          },
           "review": {
             "nullable": true,
+            "type": "string"
+          },
+          "total": {
+            "description": "Everything owed and not sent: pending, available, review, held, processing and reserve. The debt (`receivable`) is not taken off.",
             "type": "string"
           }
         },
@@ -11209,7 +12720,8 @@
           "processing",
           "paid",
           "reserve",
-          "receivable"
+          "receivable",
+          "total"
         ],
         "type": "object"
       },
@@ -11357,8 +12869,7 @@
             "items": {
               "properties": {
                 "charged": {
-                  "description": "What buyers paid",
-                  "tax included.": null,
+                  "description": "What buyers paid, tax included.",
                   "type": "string"
                 },
                 "currency": {
@@ -12026,6 +13537,48 @@
           "clicks",
           "referrals",
           "appliedAt"
+        ],
+        "type": "object"
+      },
+      "StorePurchases": {
+        "properties": {
+          "bills": {
+            "description": "Open charges. `payUrl` is absolute here.",
+            "items": {
+              "$ref": "#/components/schemas/PortalOpenInvoice"
+            },
+            "type": "array"
+          },
+          "hasBalances": {
+            "type": "boolean"
+          },
+          "hasPaymentMethods": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "purchases": {
+            "items": {
+              "$ref": "#/components/schemas/Purchase"
+            },
+            "type": "array"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "supportEmail": {
+            "description": "The store's published support address; absent when it has none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "purchases",
+          "bills",
+          "hasPaymentMethods",
+          "hasBalances"
         ],
         "type": "object"
       },
@@ -12799,6 +14352,34 @@
         ],
         "type": "object"
       },
+      "TenantPaymentsSummary": {
+        "properties": {
+          "currencies": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentCurrencyTotals"
+            },
+            "type": "array"
+          },
+          "payments": {
+            "description": "Every payment the filters match, in any currency.",
+            "type": "integer"
+          },
+          "pendingPayments": {
+            "type": "integer"
+          },
+          "problemPayments": {
+            "description": "Payments that failed or were charged back.",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payments",
+          "pendingPayments",
+          "problemPayments",
+          "currencies"
+        ],
+        "type": "object"
+      },
       "TopupMeter": {
         "description": "A meter of the product that can carry a top-up, with what one unit costs.",
         "properties": {
@@ -13094,9 +14675,13 @@
           },
           "value": {
             "description": "Decimal string.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         },
@@ -13327,9 +14912,13 @@
         "properties": {
           "floor": {
             "description": "Decimal string, at most 8 decimal places. Null never cuts.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DecimalInput"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "rates": {
@@ -13350,8 +14939,8 @@
       "VersionGrant": {
         "properties": {
           "amount": {
-            "description": "Decimal string quantity to credit.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Decimal string quantity to credit."
           },
           "meter": {
             "description": "Catalog meter key (e.g. tokens). credits aliases the legacy CRD pool.",
@@ -13410,8 +14999,8 @@
       "WalletMutationRequest": {
         "properties": {
           "amount": {
-            "description": "Decimal string.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Decimal string."
           },
           "expiresAt": {
             "description": "Credit only (#432). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.\n",
@@ -13465,8 +15054,8 @@
             "type": "string"
           },
           "unitAmount": {
-            "description": "Positive decimal string, at most 8 decimal places.",
-            "type": "string"
+            "$ref": "#/components/schemas/DecimalInput",
+            "description": "Positive decimal string, at most 8 decimal places."
           }
         },
         "required": [
@@ -13685,17 +15274,22 @@
         "type": "object"
       },
       "WithdrawalWaiver": {
-        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.\n",
+        "description": "Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.\n",
         "properties": {
+          "buttonLabel": {
+            "description": "The pay button's label.",
+            "example": "Pagar e acessar agora",
+            "type": "string"
+          },
           "summary": {
-            "description": "The short line beside the box (wd-v2 only).",
+            "description": "The line under the pay button; it names `buttonLabel`.",
             "type": "string"
           },
           "text": {
             "type": "string"
           },
           "version": {
-            "example": "wd-v1",
+            "example": "wd-v3",
             "type": "string"
           }
         },
@@ -13708,7 +15302,7 @@
     },
     "securitySchemes": {
       "bearerAuth": {
-        "description": "A Pulse secret API key presented as `Authorization: Bearer sk_live_...`. Keys are hashed at rest and matched in constant time.\n",
+        "description": "A Pulse secret API key presented as `Authorization: Bearer sk_live_...`. Keys are hashed at rest and matched in constant time. A key carries scopes, and `*` (the default) is all of them. An operation's `x-infi-scope` is the one it asks a key for: without it the answer is 403 `auth_004`. A session has a role instead and passes.\n",
         "scheme": "bearer",
         "type": "http"
       },
@@ -13721,6 +15315,12 @@
         "description": "A browser-safe publishable key (`pk_live_...`) for client-side SDK calls.\n",
         "scheme": "bearer",
         "type": "http"
+      },
+      "purchasesCookie": {
+        "description": "The session of Minhas compras, every store's purchases (proposal 0116). Counts only on requests from the area's own page (exact `Origin`) and only without an `Authorization` header. At a store it reads and acts as that store's token for the same address; a store the address never bought at answers 404. It is not for a merchant's server or site: those use `buyerToken`.\n",
+        "in": "cookie",
+        "name": "__Host-infi_purchases",
+        "type": "apiKey"
       },
       "sessionAuth": {
         "bearerFormat": "JWT",
@@ -14368,7 +15968,7 @@
     },
     "/v1/checkouts": {
       "post": {
-        "description": "Enrolls the customer on the product by `customer.externalId` and opens the product's invoice for them, as `POST /billing/products/{productID}/invoices` does, without mailing anyone. Send the buyer to `url`, the hosted pay page, then read the result with `checkouts_get` or a webhook. `amount` and `currency` override the product's published price; without a price on the product, `amount` is required. The `Idempotency-Key` makes a retry answer the same checkout.\n",
+        "description": "Enrolls the customer on the product by `customer.externalId` and opens what they pay, without mailing anyone. Send the buyer to `url`, the hosted pay page, then read the result with `checkouts_get` or a webhook. A product whose default option renews starts a subscription, as a payment link does, with everything the option sells: the fee, its free trial, the credits of each cycle and the usage. It takes effect when the buyer pays, and an unpaid one closes (`void`) after 24 hours. Any other product is one invoice, where `amount` and `currency` override the published price and `amount` is required when there is none. The `Idempotency-Key` makes a retry answer the same checkout. A buyer who already had the product's free trial answers 409 `trial_already_used`.\n",
         "operationId": "checkouts_create",
         "parameters": [
           {
@@ -14407,6 +16007,16 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`trial_already_used`, or `idempotency_key_reused`"
           },
           "422": {
             "$ref": "#/components/responses/ValidationFailed"
@@ -14615,7 +16225,7 @@
     },
     "/v1/config/plan": {
       "post": {
-        "description": "Diffs the document against the account and answers the plan, in business language (`Accept-Language`: pt-BR or en). `planHash` is the token for `config_apply`, also the `ETag`. Nothing is written, so no `Idempotency-Key`.\n",
+        "description": "Diffs the document against the account and answers the plan, in business language (`Accept-Language`: pt-BR or en). `planHash` is the token for `config_apply`, also the `ETag`. Nothing is written, so no `Idempotency-Key`. A price apply could not publish (no amount, `usage` that charges no meter, `prepaid` with neither credits nor a meter) is refused with 422.\n",
         "operationId": "config_plan",
         "parameters": [
           {
@@ -14687,7 +16297,7 @@
     },
     "/v1/customer-sessions": {
       "post": {
-        "description": "For stores with their own login. One hour; the element renews it through your getToken(). `portal:read` (default) never acts; `portal:write` acts without Infi's code, on your responsibility, and needs a key with `billing:write`. A dashboard session or a `pk_` is refused (403 `secret_key_required`). Never creates the customer.\n",
+        "description": "For stores with their own login. One hour; the element renews it through your getToken(). `portal:read` (default) never acts; `portal:write` acts without Infi's code, on your responsibility, and needs a key with `billing:write`. A dashboard session or a `pk_` is refused (403 `secret_key_required`). Never creates the customer. The token is not stored, so a retry with the same Idempotency-Key mints another one.\n",
         "operationId": "customer_sessions_create",
         "parameters": [
           {
@@ -16902,7 +18512,7 @@
         "x-infi-scope": "config:read"
       },
       "post": {
-        "description": "Adds the endpoint, or changes the events of one `config_apply` created, in one call: it plans and applies the account's company document plus this endpoint, so nothing else moves. On sandbox it applies: 201 with the signing `secret`, shown once (200 without a secret when only the events changed). On live (ADR 0070) it only records a proposal: 202 with the `approvalUrl` where a person approves it, and nothing is applied. An endpoint already subscribed with these events answers 200 `unchanged`. A URL that exists but was not created by config answers 409 `webhook_unmanaged`; nothing is applied. If the account keeps changing while the call plans and applies (other products or endpoints written at the same moment), it plans again from the new state a few times and then answers 503 `account_busy`; nothing is applied and the same call can be sent again.\n",
+        "description": "Adds the endpoint, or changes the events of one `config_apply` created, in one call: it plans and applies the account's company document plus this endpoint, so nothing else moves. On sandbox it applies: 201 with the signing `secret`, shown once and left out of the replay of a retry (200 without a secret when only the events changed). On live (ADR 0070) it only records a proposal: 202 with the `approvalUrl` where a person approves it, and nothing is applied. An endpoint already subscribed with these events answers 200 `unchanged`. A URL that exists but was not created by config answers 409 `webhook_unmanaged`; nothing is applied. If the account keeps changing while the call plans and applies (other products or endpoints written at the same moment), it plans again from the new state a few times and then answers 503 `account_busy`; nothing is applied and the same call can be sent again.\n",
         "operationId": "webhooks_subscribe",
         "parameters": [
           {

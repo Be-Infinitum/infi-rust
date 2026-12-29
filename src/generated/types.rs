@@ -188,6 +188,9 @@ pub struct AccountPayout {
     #[serde(rename = "createdAt")]
     pub created_at: String,
     pub cycle: String,
+    /// Where the payout goes, or went, even when removed since; null while it names none.
+    #[serde(default)]
+    pub destination: Option<AccountPayoutDestination>,
     #[serde(default)]
     pub fee: Option<String>,
     #[serde(rename = "fxRate", default)]
@@ -241,6 +244,63 @@ pub struct AccountPayout {
     pub transfer: String,
     #[serde(rename = "updatedAt")]
     pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct AccountPayoutDestination {
+    #[serde(rename = "accountMask")]
+    pub account_mask: String,
+    #[serde(default)]
+    pub asset: Option<AccountPayoutDestinationAsset>,
+    /// The bank account's currency; a wallet's is USD.
+    pub currency: String,
+    pub kind: AccountPayoutDestinationKind,
+    #[serde(default)]
+    pub network: Option<AccountPayoutDestinationNetwork>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountPayoutDestinationAsset {
+    #[default]
+    #[serde(rename = "usdt")]
+    Usdt,
+    #[serde(rename = "usdc")]
+    Usdc,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountPayoutDestinationKind {
+    #[default]
+    #[serde(rename = "bank")]
+    Bank,
+    #[serde(rename = "wallet")]
+    Wallet,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountPayoutDestinationNetwork {
+    #[default]
+    #[serde(rename = "tron")]
+    Tron,
+    #[serde(rename = "base")]
+    Base,
+    #[serde(rename = "solana")]
+    Solana,
+    #[serde(rename = "ethereum")]
+    Ethereum,
+    #[serde(rename = "polygon")]
+    Polygon,
+    #[serde(rename = "arbitrum")]
+    Arbitrum,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -548,7 +608,7 @@ pub struct AffiliateCommission {
     pub currency: Option<String>,
     pub r#type: AffiliateCommissionType,
     /// Up to two decimals; a percent is above 0 and up to 100
-    pub value: String,
+    pub value: DecimalInput,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -1232,7 +1292,7 @@ pub struct CatalogRead {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Checkout {
-    /// The affiliate the sale is attributed to
+    /// The affiliate the sale is attributed to, when one was.
     #[serde(
         rename = "affiliateCode",
         default,
@@ -1260,7 +1320,7 @@ pub struct Checkout {
     pub payments: Vec<Payment>,
     #[serde(rename = "productId", default, skip_serializing_if = "Option::is_none")]
     pub product_id: Option<ProductId>,
-    /// The invoice's own status (`open`, `paid`, `void`, ...). There is no checkout status of its own.
+    /// The invoice's own status (`open`, `paid`, `void`, ...). The first payment of a subscription is `pending` until it is made. There is no checkout status of its own.
     pub status: String,
     #[serde(
         rename = "successUrl",
@@ -1346,7 +1406,7 @@ pub struct CheckoutChargeRequest {
     /// `embed` when the page paying is inside a merchant's iframe. On a UK Ltd sale it makes a redirect-based method return to the embed's own Order page (`/pay` refuses to be framed). Omit on `/pay`. Infi builds the return URL; the browser never supplies one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<CheckoutChargeRequestSurface>,
-    /// The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.
+    /// The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.
     #[serde(
         rename = "withdrawalWaiver",
         default,
@@ -1389,12 +1449,12 @@ pub struct CheckoutCreateRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub affiliate_code: Option<String>,
-    /// A decimal string; overrides the product's published price.
+    /// A decimal string; overrides the product's published price. A product that renews is charged its own price: another amount answers 422.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<String>,
+    pub amount: Option<DecimalInput>,
     #[serde(rename = "cancelUrl", default, skip_serializing_if = "Option::is_none")]
     pub cancel_url: Option<String>,
-    /// ISO 4217; defaults to the product's currency.
+    /// ISO 4217; defaults to the product's currency. A product that renews takes no other.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
     pub customer: CheckoutCreateRequestCustomer,
@@ -1477,6 +1537,7 @@ pub struct CheckoutInteractionSnapshot {
     pub schema_version: String,
     /// `payment_unknown` is a charge the provider never answered: keep asking, never charge again.
     pub status: CheckoutInteractionSnapshotStatus,
+    /// What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub total: Option<CheckoutInteractionSnapshotTotal>,
     /// Why this purchase cannot currently accept payment.
@@ -1541,6 +1602,7 @@ pub enum CheckoutInteractionSnapshotStatus {
     Unknown,
 }
 
+/// What the charge asks for today, as `totals.total` of LinkCheckoutSession: the session's coupon already taken off, zero on a free trial or a usage option. While the purchase cannot take a payment (no buyer country yet, for one), the option's price.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CheckoutInteractionSnapshotTotal {
     /// Decimal string.
@@ -1580,7 +1642,7 @@ pub struct CheckoutRecovery {
         skip_serializing_if = "Option::is_none"
     )]
     pub buyer_country: Option<String>,
-    /// The coupon the second reminder offered, still applicable.
+    /// The coupon the second reminder offered, still applicable; otherwise the one the session holds while it has no Order.
     #[serde(
         rename = "couponCode",
         default,
@@ -1716,6 +1778,14 @@ pub enum CheckoutSessionActionMode {
     Unknown,
 }
 
+/// The coupon a payment-link session holds, or the one its Order was priced with. Absent when there is none. `totals` already count it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CheckoutSessionCoupon {
+    pub code: String,
+    /// What it takes off today's total; 0.00 when nothing is due today.
+    pub discount: String,
+}
+
 /// Card-on-file authorization the payer must accept. Present only when card is available and the invoice is still open. `version` is what the client must echo as `consentTextVersion` when charging with `saveInstrument`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CheckoutSessionMandate {
@@ -1832,7 +1902,7 @@ pub struct CompanyConfigApplyResult {
     )]
     pub approval_url: Option<String>,
     pub revision: CompanyConfigRevision,
-    /// Signing secrets of the endpoints this apply created, shown once.
+    /// Signing secrets of the endpoints this apply created, shown once. A retry with the same Idempotency-Key answers without them; rotate the endpoint's secret if the first response was lost.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secrets: Option<Vec<CompanyConfigApplyResultSecretsItem>>,
 }
@@ -2156,7 +2226,7 @@ pub enum CompanyConfigRevisionStatus {
 /// ISO 4217 code.
 pub type CompanyCurrency = String;
 
-/// A decimal number as a string; money is never a float.
+/// A decimal number as a string; money is never a float. No exponent, at most 22 digits before the point.
 pub type CompanyDecimal = String;
 
 /// Company as code (ADR 0025): the catalog and webhooks a tenant declares. POST /config/plan diffs it against the tenant; POST /config/apply applies the plan. Keys are identity: a product by key, a meter by key within its product, a webhook by URL. Money, identity, payout setup and secrets never go here.
@@ -2392,7 +2462,7 @@ pub struct ConfigApplyResponse {
     )]
     pub preview_url: Option<String>,
     pub revision: CompanyConfigRevision,
-    /// Signing secrets of the endpoints this apply created, shown once.
+    /// Signing secrets of the endpoints this apply created, shown once. A retry with the same Idempotency-Key answers without them; rotate the endpoint's secret if the first response was lost.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub secrets: Option<Vec<ConfigApplyResponseSecretsItem>>,
 }
@@ -2430,7 +2500,7 @@ pub struct ConsumptionRate {
     #[serde(rename = "drawsFrom", default, skip_serializing_if = "Option::is_none")]
     pub draws_from: Option<String>,
     /// Wallet units drawn per metered unit: a positive decimal string with at most 8 decimal places. 1 means the meter draws its own wallet one for one.
-    pub factor: String,
+    pub factor: DecimalInput,
     /// A meter on this product.
     #[serde(rename = "meterId")]
     pub meter_id: String,
@@ -2514,7 +2584,7 @@ pub struct CreateCouponRequest {
     )]
     pub max_redemptions: Option<i64>,
     #[serde(rename = "percentOff")]
-    pub percent_off: String,
+    pub percent_off: DecimalInput,
     #[serde(rename = "redeemBy", default, skip_serializing_if = "Option::is_none")]
     pub redeem_by: Option<String>,
 }
@@ -2649,7 +2719,7 @@ pub struct CreatePaymentLinkWithProductRequest {
 pub struct CreateProductInvoiceRequest {
     /// Override; defaults to the product's published base price.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub amount: Option<String>,
+    pub amount: Option<DecimalInput>,
     #[serde(rename = "cancelUrl", default, skip_serializing_if = "Option::is_none")]
     pub cancel_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2693,13 +2763,20 @@ pub struct CreateProductRequest {
     )]
     pub accent_color: Option<String>,
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     #[serde(
         rename = "billingCycle",
         default,
         skip_serializing_if = "Option::is_none"
     )]
     pub billing_cycle: Option<CreateProductRequestBillingCycle>,
+    /// The least a usage or subscription price bills per period. "" or "0" is none.
+    #[serde(
+        rename = "commitmentAmount",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub commitment_amount: Option<DecimalInput>,
     /// Always USD (ADR 0088); another currency answers 422 price_currency_must_be_usd.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<CreateProductRequestCurrency>,
@@ -2708,6 +2785,9 @@ pub struct CreateProductRequest {
     /// Absent leaves the FAQ; an empty list clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub faq: Option<Vec<ProductFAQ>>,
+    /// Units the first price credits, each cycle or on payment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grants: Option<Vec<VersionGrant>>,
     /// Refund window: a buyer's refund asked from the portal inside it is automatic; after it, the store decides. 7 (the CDC floor) when absent.
     #[serde(
         rename = "guaranteeDays",
@@ -2715,12 +2795,15 @@ pub struct CreateProductRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub guarantee_days: Option<i64>,
-    /// Stable per-tenant natural key. Creating twice with the same key returns the same product rather than failing; pricing that differs from its current version is refused with 422 (`pricing_immutable`).
+    /// Stable per-tenant natural key. Creating twice with the same key returns the same product rather than failing. Once the product was published, its price is only compared: pricing that differs from what its first price option sells is refused with 422 (`pricing_immutable`), and a newer draft is neither compared nor published.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
     /// Absent leaves the media; an empty list clears them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub media: Option<Vec<ProductMedia>>,
+    /// Meters to define on the product, for `usage` and `grants` to name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub meters: Option<Vec<InlineMeterSpec>>,
     pub name: String,
     /// Absolute http(s) URL the buyer lands on after paying. A link's own successUrl wins over it. "" clears it.
     #[serde(
@@ -2729,8 +2812,14 @@ pub struct CreateProductRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub post_purchase_redirect_url: Option<String>,
+    /// The name of the first price option, "Mensal" for one. "Preço" when absent.
+    #[serde(rename = "priceName", default, skip_serializing_if = "Option::is_none")]
+    pub price_name: Option<String>,
     #[serde(rename = "pricingModel")]
     pub pricing_model: CreateProductRequestPricingModel,
+    /// Put the product on sale with this price, in the same request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<bool>,
     /// The buy button's words. "" goes back to the element's default.
     #[serde(
         rename = "purchaseButtonText",
@@ -2738,8 +2827,14 @@ pub struct CreateProductRequest {
         skip_serializing_if = "Option::is_none"
     )]
     pub purchase_button_text: Option<String>,
+    /// A free trial of 1 to 90 days, for a subscription only. 0 is none.
+    #[serde(rename = "trialDays", default, skip_serializing_if = "Option::is_none")]
+    pub trial_days: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub r#type: Option<CreateProductRequestType>,
+    /// The price of each meter the first price charges, for a usage or subscription product.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<Vec<MeterUsagePrice>>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -2873,6 +2968,52 @@ pub struct Customer {
     pub tax_id: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CustomerBookEntry {
+    /// Causal confirmed payment, preserved after refunds and cancellation.
+    #[serde(rename = "conversionPaymentId", default)]
+    pub conversion_payment_id: Option<PaymentId>,
+    /// Earliest evidenced dated confirmation time in system processing time. Null for leads and historical conversions with no reliable timestamp.
+    #[serde(rename = "convertedAt", default)]
+    pub converted_at: Option<String>,
+    #[serde(rename = "createdAt")]
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(rename = "externalId")]
+    pub external_id: String,
+    pub id: CustomerId,
+    /// Null for who never bought.
+    #[serde(rename = "lastPurchaseAt", default)]
+    pub last_purchase_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub paid: CustomerPaid,
+    /// Contact phone (E.164 digits, no leading `+`). Data for reaching, finding or weighing the buyer (dunning, LGPD) — never an identifier: a phone typed into a public checkout proves nothing about who typed it, so nothing resolves an identity from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    /// What they bought, the product of the filter first, then the latest.
+    pub products: Vec<CustomerProduct>,
+    #[serde(rename = "pspRef", default, skip_serializing_if = "Option::is_none")]
+    pub psp_ref: Option<String>,
+    pub stage: CustomerBookEntryStage,
+    /// CPF/CNPJ.
+    #[serde(rename = "taxId", default, skip_serializing_if = "Option::is_none")]
+    pub tax_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CustomerBookEntryStage {
+    #[default]
+    #[serde(rename = "lead")]
+    Lead,
+    #[serde(rename = "converted")]
+    Converted,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
 /// Body of customer.converted. A confirmed payment converted this tenant customer. Emitted once on the lead-to-converted transition in the same transaction. Refunds and cancellation do not demote the customer. A merge may carry a historical conversion whose exact time is unknown.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct CustomerConvertedData {
@@ -2973,6 +3114,59 @@ pub struct CustomerList {
     #[serde(rename = "nextCursor", default)]
     pub next_cursor: Option<String>,
     pub summary: CustomerSummary,
+}
+
+/// What a customer paid less what was given back, one entry per currency and never added up; the latest purchase's currency first. A currency given back whole is left out, unless it is the only one: then "0.00". Empty for who never paid.
+pub type CustomerPaid = Vec<CustomerPaidItem>;
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CustomerPaidItem {
+    pub amount: String,
+    pub currency: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CustomerProduct {
+    pub id: ProductId,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CustomerPurchase {
+    /// What the purchase cost.
+    pub amount: String,
+    pub currency: String,
+    #[serde(rename = "invoiceId")]
+    pub invoice_id: InvoiceId,
+    #[serde(rename = "paidAt")]
+    pub paid_at: String,
+    /// Null for `paid_outside`.
+    #[serde(rename = "paymentId", default)]
+    pub payment_id: Option<PaymentId>,
+    pub products: Vec<CustomerProduct>,
+    /// How much of it went back, a lost dispute included.
+    pub refunded: String,
+    /// `paid_outside`: the merchant marked the invoice as paid outside Infi.
+    pub status: CustomerPurchaseStatus,
+}
+
+/// `paid_outside`: the merchant marked the invoice as paid outside Infi.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CustomerPurchaseStatus {
+    #[default]
+    #[serde(rename = "paid")]
+    Paid,
+    #[serde(rename = "partially_refunded")]
+    PartiallyRefunded,
+    #[serde(rename = "refunded")]
+    Refunded,
+    #[serde(rename = "charged_back")]
+    ChargedBack,
+    #[serde(rename = "paid_outside")]
+    PaidOutside,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3259,6 +3453,9 @@ impl Default for CustomersGetWalletResponse {
     }
 }
 
+/// An amount, rate or quantity a request carries: a plain decimal string. No exponent (`1e2`), at most 22 digits before the point and 100 characters; anything else is 422 on the field.
+pub type DecimalInput = String;
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct DelegatedAccessConsentInput {
     #[serde(rename = "policyVersion")]
@@ -3396,7 +3593,7 @@ pub struct ExpiringCredit {
     #[serde(rename = "expiresAt")]
     pub expires_at: String,
     pub meter: String,
-    /// Decimal string
+    /// Decimal string, what the grant still holds.
     pub remaining: String,
 }
 
@@ -3488,7 +3685,7 @@ pub struct FacadeUsageEvent {
     pub timestamp: Option<String>,
     /// Decimal string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
+    pub value: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -3497,12 +3694,6 @@ pub struct FacadeWebhookEndpoint {
     #[serde(rename = "isActive")]
     pub is_active: bool,
     pub url: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct FloatMetric {
-    pub delta: f64,
-    pub value: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -3626,7 +3817,7 @@ pub struct InlinePriceSpec {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub unit_amount: Option<String>,
+    pub unit_amount: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -3652,7 +3843,7 @@ pub enum InlinePriceSpecModel {
 pub struct InlineProductSpec {
     /// Decimal string. Money never crosses the wire as a float.
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     /// Required for subscription/prepaid, optional for usage, forbidden for one_time.
     #[serde(
         rename = "billingCycle",
@@ -3854,7 +4045,7 @@ pub struct InvoiceChargeRequest {
     /// CPF (11 digits) or CNPJ (14), punctuation allowed.
     #[serde(rename = "taxId", default, skip_serializing_if = "Option::is_none")]
     pub tax_id: Option<String>,
-    /// The buyer ticked the page's `withdrawalWaiver`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). Required on every UK sale but the payment of a renewal: without it the charge answers 422 `withdrawal_waiver_required` before anything is frozen or sent to Stripe. The Order records the version, the words and the IP, and the receipt e-mail repeats them.
+    /// The buyer clicked the pay button labelled with the page's `withdrawalWaiver.buttonLabel`: they ask for the digital content at once and acknowledge that it ends the statutory right of withdrawal (plan 6f). A charge without it opens (or reads back) the payment and records nothing; the page sends the same charge again with it from the button's click, before confirming with Stripe, and gets the same session back. The Order records the version, the words and the IP once, and the receipt e-mail repeats them.
     #[serde(
         rename = "withdrawalWaiver",
         default,
@@ -3958,11 +4149,37 @@ pub struct InvoicePaidData {
 /// Country and quote state for this purchase, independent of the customer profile.
 pub type InvoicePurchase = serde_json::Value;
 
-/// Body of invoice.voided and invoice.uncollectible.
+/// Body of invoice.voided and invoice.uncollectible. The optional fields come only with an invoice.uncollectible Infi raised itself, for a bill unpaid long past its due date.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct InvoiceRefData {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    /// The subscriptions that ended with this bill. Absent when it ended none: a one-off bill, or subscriptions already canceled.
+    #[serde(
+        rename = "endedSubscriptionIds",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub ended_subscription_ids: Option<Vec<SubscriptionId>>,
     #[serde(rename = "invoiceId")]
     pub invoice_id: InvoiceId,
+    /// Why Infi gave the bill up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<InvoiceRefDataReason>,
+    /// Decimal string. What was given up.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total: Option<String>,
+}
+
+/// Why Infi gave the bill up.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum InvoiceRefDataReason {
+    #[default]
+    #[serde(rename = "past_due")]
+    PastDue,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
 }
 
 /// `pending` is a checkout's Order before it is paid (ADR 0004): no number yet, nothing owed until the buyer pays, and it becomes `paid` directly when they do or `void` when the checkout expires. Invoice lists omit it unless `status=pending` is asked for.
@@ -4144,7 +4361,7 @@ pub struct LicenseActivateRequest {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LicenseActivatedResponse {
     pub activated: bool,
-    /// Lemon Squeezy's sentence
+    /// Lemon Squeezy's sentence, or null
     #[serde(default)]
     pub error: Option<String>,
     /// Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available
@@ -4215,7 +4432,7 @@ pub struct LicenseActivatedResponseMeta {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LicenseAnswer {
-    /// Lemon Squeezy's sentence
+    /// Lemon Squeezy's sentence, or null
     #[serde(default)]
     pub error: Option<String>,
     /// Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available
@@ -4293,7 +4510,7 @@ pub struct LicenseDeactivateRequest {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LicenseDeactivatedResponse {
     pub deactivated: bool,
-    /// Lemon Squeezy's sentence
+    /// Lemon Squeezy's sentence, or null
     #[serde(default)]
     pub error: Option<String>,
     /// Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available
@@ -4458,7 +4675,7 @@ pub struct LicenseValidateRequest {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LicenseValidatedResponse {
-    /// Lemon Squeezy's sentence
+    /// Lemon Squeezy's sentence, or null
     #[serde(default)]
     pub error: Option<String>,
     /// Infi's stable code: license_key_not_found, license_instance_not_found, license_key_disabled, license_key_expired, license_activation_limit, license_key_required, license_instance_name_required, license_instance_id_required, license_keys_not_available
@@ -4605,6 +4822,15 @@ pub struct LinkCheckoutSession {
     pub buyer_country: Option<String>,
     #[serde(rename = "cardEnabled")]
     pub card_enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coupon: Option<CheckoutSessionCoupon>,
+    /// Reads the purchase's download once it is paid, sent back as `X-Checkout-Download-Secret`. Only on the 201 that opened the session, never on a resumed one; keep it in the page's memory.
+    #[serde(
+        rename = "downloadSecret",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub download_secret: Option<String>,
     #[serde(rename = "expiresAt")]
     pub expires_at: String,
     #[serde(
@@ -4619,11 +4845,19 @@ pub struct LinkCheckoutSession {
     #[serde(rename = "paymentOptions")]
     pub payment_options: Vec<PublicPaymentOption>,
     pub product: PaymentLinkProduct,
+    /// The session's Order, once a first charge made it. What the session sells, its coupon and its price are then fixed.
+    #[serde(
+        rename = "purchaseId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub purchase_id: Option<InvoiceId>,
     #[serde(rename = "sessionId")]
     pub session_id: String,
     pub status: LinkCheckoutSessionStatus,
     #[serde(rename = "testMode")]
     pub test_mode: bool,
+    /// What the charge asks for today, with the session's coupon already taken off: zero on a free trial or a usage option. Once the Order exists, the Order's own.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totals: Option<CheckoutTotals>,
     /// Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).
@@ -4648,6 +4882,7 @@ pub struct LinkCheckoutSessionCoupon {
     pub code: String,
     pub currency: String,
     pub discount: String,
+    /// What is due today before the coupon; 0.00 on a free trial or a usage option.
     pub subtotal: String,
     /// What the buyer will be charged.
     pub total: String,
@@ -4726,6 +4961,41 @@ pub enum LinkCheckoutSessionUnavailableReason {
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformance {
+    pub daily: std::collections::HashMap<String, LinkPerformanceDailyValue>,
+    pub links: std::collections::HashMap<String, LinkPerformanceLinksValue>,
+    pub recent: Vec<LinkPerformanceRecentItem>,
+    pub since: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceDailyValue {
+    pub sales: i64,
+    pub visits: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceLinksValue {
+    pub buyers: i64,
+    pub converted: i64,
+    pub gross: std::collections::HashMap<String, String>,
+    pub sales: i64,
+    pub visits: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LinkPerformanceRecentItem {
+    pub amount: String,
+    pub currency: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(rename = "invoiceId")]
+    pub invoice_id: InvoiceId,
+    #[serde(rename = "paidAt")]
+    pub paid_at: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4824,6 +5094,13 @@ pub struct MeterUsage {
     pub meter: String,
     #[serde(rename = "meterId")]
     pub meter_id: String,
+    /// What corrections took off bills already charged and no later bill gave back yet. Each next bill of the subscription takes off as much of it as it can hold, down to zero. It does not depend on `from` and `to`, and stays here when the subscription ends first. Absent when there is none.
+    #[serde(
+        rename = "pendingCredit",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub pending_credit: Option<MeterUsagePendingCredit>,
     #[serde(
         rename = "totalAmount",
         default,
@@ -4833,6 +5110,13 @@ pub struct MeterUsage {
     #[serde(rename = "totalValue")]
     pub total_value: String,
     pub unit: String,
+    /// The part of `totalValue` no bill will charge. It happened while no subscription of the customer was in force to carry it (before a payment, in a pause, after the end, or under a subscription that sells no usage), or the subscription that carried it was canceled before billing it, late usage included. Below zero it is a correction that came after the end. Absent when there is none.
+    #[serde(
+        rename = "withoutSubscription",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub without_subscription: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4843,6 +5127,49 @@ pub struct MeterUsageDimensionsItem {
     #[serde(rename = "totalValue")]
     pub total_value: String,
     pub value: String,
+}
+
+/// What corrections took off bills already charged and no later bill gave back yet. Each next bill of the subscription takes off as much of it as it can hold, down to zero. It does not depend on `from` and `to`, and stays here when the subscription ends first. Absent when there is none.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MeterUsagePendingCredit {
+    pub amount: String,
+    pub currency: String,
+}
+
+/// The price of one of the product's meters, by the meter's name.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MeterUsagePrice {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimensions: Option<PriceDimensions>,
+    /// The `name` of a meter of the product.
+    pub meter: String,
+    pub model: MeterUsagePriceModel,
+    /// Bands for tiered, volume and package ({upTo, unitAmount, flatAmount, size}).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tiers: Option<Vec<serde_json::Value>>,
+    /// Decimal string, for per_unit.
+    #[serde(
+        rename = "unitAmount",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub unit_amount: Option<DecimalInput>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MeterUsagePriceModel {
+    #[default]
+    #[serde(rename = "per_unit")]
+    PerUnit,
+    #[serde(rename = "tiered")]
+    Tiered,
+    #[serde(rename = "volume")]
+    Volume,
+    #[serde(rename = "package")]
+    Package,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -4981,6 +5308,12 @@ pub struct MorAdmissionView {
     /// The Account's own registration, documents included; null until it registers.
     #[serde(default)]
     pub registration: Option<MorRegistration>,
+    /// What the Account typed since and has not completed, newer than `registration`; null when nothing is waiting.
+    #[serde(rename = "registrationDraft", default)]
+    pub registration_draft: Option<MorRegistrationDraft>,
+    /// Goes up on every write of the registration, its draft and what the Account sells. Send it back in `If-Match` when saving.
+    #[serde(rename = "registrationVersion")]
+    pub registration_version: i64,
     #[serde(default)]
     pub seller: Option<MorSeller>,
 }
@@ -4988,10 +5321,12 @@ pub struct MorAdmissionView {
 /// The identity verification; status is null until the registration is submitted.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MorAdmissionViewKyc {
+    /// `waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).
     #[serde(default)]
     pub status: Option<MorAdmissionViewKycStatus>,
 }
 
+/// `waived`: submitted with an access code, no verification ran (ADR 0063, amended 2026-12-15).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MorAdmissionViewKycStatus {
     #[default]
@@ -5003,6 +5338,8 @@ pub enum MorAdmissionViewKycStatus {
     Passed,
     #[serde(rename = "failed")]
     Failed,
+    #[serde(rename = "waived")]
+    Waived,
     /// A value this version of the SDK does not know yet.
     #[serde(other)]
     Unknown,
@@ -5085,7 +5422,7 @@ pub struct MorEligibilityAnswers {
     pub currency: String,
     #[serde(rename = "entityType")]
     pub entity_type: MorEligibilityAnswersEntityType,
-    /// Every kind the Account sells. A prohibited kind among them blocks.
+    /// Every kind the Account sells. A prohibited kind among them blocks; none takes the answer back.
     pub sells: Vec<MorEligibilityAnswersSellsItem>,
 }
 
@@ -5252,7 +5589,15 @@ pub struct MorRegistration {
     /// What the business does and sells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// Empty only with `documentPending` (a company still being opened); otherwise 3 to 40 characters.
     pub document: String,
+    /// A company still being opened, with no document yet (ADR 0063, amended 2026-12-15). `document` is then empty. Such a registration is submitted only with an access code (422 `document` otherwise); Infi's team fills the document in later. Omitted when false.
+    #[serde(
+        rename = "documentPending",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub document_pending: Option<bool>,
     /// Contact e-mail of a registration saved before 2026-11-18; no longer asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -5285,6 +5630,66 @@ pub struct MorRegistrationAddress {
     pub region: Option<String>,
 }
 
+/// A registration still being filled in; every field is optional and kept as typed.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MorRegistrationDraft {
+    /// ISO 3166-1 alpha-2
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub document: Option<String>,
+    #[serde(
+        rename = "documentPending",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub document_pending: Option<bool>,
+    #[serde(
+        rename = "entityType",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub entity_type: Option<MorRegistrationDraftEntityType>,
+    #[serde(rename = "legalName", default, skip_serializing_if = "Option::is_none")]
+    pub legal_name: Option<String>,
+    /// The question the person stopped at, where the screen resumes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step: Option<MorRegistrationDraftStep>,
+    #[serde(rename = "storeName", default, skip_serializing_if = "Option::is_none")]
+    pub store_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub website: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MorRegistrationDraftEntityType {
+    #[default]
+    #[serde(rename = "individual")]
+    Individual,
+    #[serde(rename = "company")]
+    Company,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+/// The question the person stopped at, where the screen resumes.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MorRegistrationDraftStep {
+    #[default]
+    #[serde(rename = "who")]
+    Who,
+    #[serde(rename = "details")]
+    Details,
+    #[serde(rename = "business")]
+    Business,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MorRegistrationEntityType {
     #[default]
@@ -5297,8 +5702,66 @@ pub enum MorRegistrationEntityType {
     Unknown,
 }
 
+/// One refund or bank dispute of a sale and what it cost the Account, as the book recorded it. Amounts are in the sale's currency, except `disputeFee`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct MorSaleReturn {
+    /// What goes back to the buyer, or what they dispute.
+    pub amount: String,
+    pub at: String,
+    /// The part of Stripe's fee on the sale that stays with the Account (ADR 0020, 0023), inside `taken`. Null until Stripe reports the fee.
+    #[serde(rename = "cardFee", default)]
+    pub card_fee: Option<String>,
+    /// What Stripe charged for the dispute, won or lost, apart from `taken`. Null on a refund, and until Stripe reports it.
+    #[serde(rename = "disputeFee", default)]
+    pub dispute_fee: Option<String>,
+    #[serde(rename = "disputeFeeCurrency", default)]
+    pub dispute_fee_currency: Option<String>,
+    pub id: String,
+    pub kind: MorSaleReturnKind,
+    /// A refund is `pending` until the provider confirms it, then `done`, or `failed` when no later refund replaced it. A dispute is `open` until the bank decides it: `won` or `lost` by the Account.
+    pub status: MorSaleReturnStatus,
+    /// What left the Account's balance for it: its share of the sale and `cardFee`. 0.00 while a refund is pending and once a dispute is won. Null when the sale never entered the balance.
+    #[serde(default)]
+    pub taken: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MorSaleReturnKind {
+    #[default]
+    #[serde(rename = "refund")]
+    Refund,
+    #[serde(rename = "dispute")]
+    Dispute,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+/// A refund is `pending` until the provider confirms it, then `done`, or `failed` when no later refund replaced it. A dispute is `open` until the bank decides it: `won` or `lost` by the Account.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MorSaleReturnStatus {
+    #[default]
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "won")]
+    Won,
+    #[serde(rename = "lost")]
+    Lost,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct MorSaleSplit {
+    /// What the buyer paid
+    pub charged: String,
     /// What the sale's affiliate earned, out of what the Account is owed; 0.00 without one.
     pub commission: String,
     /// When that condition ends.
@@ -5308,7 +5771,7 @@ pub struct MorSaleSplit {
         skip_serializing_if = "Option::is_none"
     )]
     pub condition_ends_at: Option<String>,
-    /// What the Account is owed for the sale
+    /// What the Account is owed for the sale, after the affiliate's commission.
     pub consideration: String,
     pub currency: String,
     /// The seller condition that lowered the fee; null when the payment method's rate set it.
@@ -5319,23 +5782,44 @@ pub struct MorSaleSplit {
     )]
     pub fee_condition: Option<MorSaleSplitFeeCondition>,
     pub held: bool,
+    /// `net` less everything `returns` took: what the Account has of the sale today, paid out or not. Negative when the sale left the Account owing. Null while `net` or any part of it is unknown. A dispute fee charged in another currency is not in it.
+    #[serde(rename = "keptNow", default)]
+    pub kept_now: Option<String>,
     /// Infi's margin.
     pub margin: String,
-    /// The percentage the sale was booked at (ADR 0084).
+    /// The fixed part of `margin`; the rest is `marginPercent` of `charged`. Null when the fee has none, or was capped at the sale and the two no longer add up to it.
+    #[serde(rename = "marginFixed", default)]
+    pub margin_fixed: Option<String>,
+    /// The percentage the sale was booked at (ADR 0084). Null while held for a fee not fully set.
     #[serde(
         rename = "marginPercent",
         default,
         skip_serializing_if = "Option::is_none"
     )]
     pub margin_percent: Option<String>,
+    /// What the Account keeps of the sale: `consideration`, less Stripe's fee when it is passed through. Null while held, or while that fee is not known. Refunds and disputes after the sale are not taken off: see `keptNow`.
+    #[serde(default)]
+    pub net: Option<String>,
     /// Stripe's fee on the sale in its currency, taken off `consideration` when passed through; null until Stripe reports it.
     #[serde(rename = "processorFee", default)]
     pub processor_fee: Option<String>,
     /// The seller bears Stripe's real fee on this sale (ADR 0087).
     #[serde(rename = "processorFeePassThrough")]
     pub processor_fee_pass_through: bool,
+    /// The share of the sale that waits until `reserveUntil` (ADR 0027). Null without a reserve.
+    #[serde(rename = "reservePercent", default)]
+    pub reserve_percent: Option<String>,
+    #[serde(rename = "reserveUntil", default)]
+    pub reserve_until: Option<String>,
+    /// The sale's refunds and bank disputes, oldest first.
+    pub returns: Vec<MorSaleReturn>,
     /// Charged total without tax.
     pub sale: String,
+    /// The tax inside the charged total.
+    pub tax: String,
+    /// The ISO country the tax was charged for: the buyer's billing one, which may not be the `buyerCountry` they declared at checkout. Null when none was recorded.
+    #[serde(rename = "taxCountry", default)]
+    pub tax_country: Option<String>,
 }
 
 /// The seller condition that lowered the fee; null when the payment method's rate set it.
@@ -5445,7 +5929,7 @@ pub struct OptionUsagePrice {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub unit_amount: Option<String>,
+    pub unit_amount: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -5465,54 +5949,229 @@ pub enum OptionUsagePriceModel {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewCatalogue {
+    pub month: OverviewCatalogueMonth,
+    /// At most 500.
+    pub products: Vec<OverviewCatalogueProduct>,
+    /// How many products there are.
+    pub total: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewCatalogueMonth {
+    /// The last day of last month the comparison counts.
+    #[serde(rename = "previousUntil")]
+    pub previous_until: String,
+    /// The first day of the month the sales are of.
+    pub start: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewCatalogueProduct {
+    #[serde(rename = "billingCycle", default)]
+    pub billing_cycle: Option<String>,
+    #[serde(default)]
+    pub category: Option<TaxCategory>,
+    pub currency: String,
+    pub id: ProductId,
+    #[serde(rename = "imageUrl", default)]
+    pub image_url: Option<String>,
+    /// Whether a payment link can sell it. False when nothing is published, and when it is charged by use with no billing cycle.
+    pub linkable: bool,
+    pub name: String,
+    /// What it sold this month in another currency, never added to sold.
+    #[serde(rename = "otherCurrencies")]
+    pub other_currencies: Vec<OverviewCatalogueProductOtherCurrenciesItem>,
+    /// The oldest active payment link that sells a price on offer. Null when there is none. Whether the product passed its review is at GET /account/mor/product-reviews.
+    #[serde(rename = "paymentLinkUrl", default)]
+    pub payment_link_url: Option<String>,
+    /// The lowest price a buyer is offered. Hidden options count only when the product has no other. Null when nothing is published, or when it is charged only by what is used.
+    #[serde(default)]
+    pub price: Option<String>,
+    #[serde(rename = "pricingModel")]
+    pub pricing_model: OverviewCatalogueProductPricingModel,
+    /// Whether an option not archived has a published version, so the product can be sold.
+    pub published: bool,
+    /// How many sales this month.
+    pub sales: i64,
+    /// Whether buyers are offered other prices too.
+    #[serde(rename = "severalPrices")]
+    pub several_prices: bool,
+    /// What it sold this month in dollars, less what was refunded.
+    pub sold: String,
+    /// active or archived.
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewCatalogueProductOtherCurrenciesItem {
+    pub amount: String,
+    pub currency: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum OverviewCatalogueProductPricingModel {
+    #[default]
+    #[serde(rename = "subscription")]
+    Subscription,
+    #[serde(rename = "usage")]
+    Usage,
+    #[serde(rename = "one_time")]
+    OneTime,
+    #[serde(rename = "prepaid")]
+    Prepaid,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct OverviewMetrics {
     #[serde(rename = "activeSubs")]
     pub active_subs: IntMetric,
-    pub activity: Vec<OverviewMetricsActivityItem>,
-    pub arpu: MoneyMetric,
-    pub arr: MoneyMetric,
-    #[serde(rename = "avgUsagePerAccount")]
-    pub avg_usage_per_account: MoneyMetric,
-    #[serde(rename = "billingDisputes")]
-    pub billing_disputes: IntMetric,
-    #[serde(rename = "chartData")]
-    pub chart_data: Vec<OverviewMetricsChartDataItem>,
-    #[serde(rename = "churnRate")]
-    pub churn_rate: FloatMetric,
-    #[serde(rename = "daysToReconcile")]
-    pub days_to_reconcile: FloatMetric,
-    #[serde(rename = "expansionRevenue")]
-    pub expansion_revenue: MoneyMetric,
+    /// Every country the Account ever sold to.
+    pub countries: OverviewMetricsCountries,
+    /// A product was published once, archived since or not.
+    #[serde(rename = "hasProduct")]
+    pub has_product: bool,
+    /// A buyer paid once, refunded since or not.
+    #[serde(rename = "hasSales")]
+    pub has_sales: bool,
+    #[serde(rename = "latestSales")]
+    pub latest_sales: Vec<OverviewSale>,
+    pub month: OverviewMonth,
     pub mrr: MoneyMetric,
-    pub nrr: FloatMetric,
     #[serde(rename = "payingCustomers")]
     pub paying_customers: IntMetric,
+    /// On sale now, the ones that sold most this month first.
+    pub products: Vec<OverviewProduct>,
     pub revenue: MoneyMetric,
-    #[serde(rename = "tokensMetered")]
-    pub tokens_metered: MoneyMetric,
-    #[serde(rename = "toolCalls")]
-    pub tool_calls: IntMetric,
+}
+
+/// Every country the Account ever sold to.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewMetricsCountries {
+    /// The country that bought for the first time most recently.
+    #[serde(default)]
+    pub latest: Option<OverviewMetricsCountriesLatest>,
+    pub total: i64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct OverviewMetricsActivityItem {
-    pub action: String,
-    pub id: String,
-    pub source: String,
-    pub time: String,
+pub struct OverviewMetricsCountriesLatest {
+    pub code: String,
+    #[serde(rename = "newThisMonth")]
+    pub new_this_month: bool,
+}
+
+/// The month so far, in `currency`. Sales in another currency are in `otherCurrencies` and in no total.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewMonth {
+    /// Countries that bought this month.
+    pub countries: i64,
+    pub currency: String,
+    /// One point per day until today, each with the total sold from day 1 to it.
+    pub days: Vec<OverviewMonthDaysItem>,
+    pub end: String,
+    #[serde(rename = "otherCurrencies")]
+    pub other_currencies: Vec<OverviewMonthOtherCurrenciesItem>,
+    /// Last month's day the deltas compare up to, both months counted from day 1.
+    #[serde(rename = "previousUntil")]
+    pub previous_until: String,
+    /// Number of sales, in every currency.
+    pub sales: i64,
+    #[serde(rename = "salesDelta", default)]
+    pub sales_delta: Option<i64>,
+    pub sold: String,
+    /// Whole percentage; null when nothing sold in last month's stretch.
+    #[serde(rename = "soldDelta", default)]
+    pub sold_delta: Option<i64>,
+    pub start: String,
+    pub today: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct OverviewMetricsChartDataItem {
+pub struct OverviewMonthDaysItem {
     pub date: String,
-    pub revenue: f64,
-    pub tokens: f64,
+    pub total: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewMonthOtherCurrenciesItem {
+    pub amount: String,
+    pub currency: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewProduct {
+    #[serde(rename = "billingCycle", default)]
+    pub billing_cycle: Option<String>,
+    #[serde(default)]
+    pub category: Option<TaxCategory>,
+    pub currency: String,
+    pub id: ProductId,
+    #[serde(rename = "imageUrl", default)]
+    pub image_url: Option<String>,
+    pub name: String,
+    #[serde(default)]
+    pub price: Option<String>,
+    #[serde(rename = "salesThisMonth")]
+    pub sales_this_month: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewProductBuyer {
+    /// The product's part of their latest purchase of it, less what was refunded.
+    pub amount: String,
+    pub currency: String,
+    #[serde(rename = "customerId")]
+    pub customer_id: CustomerId,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(rename = "paidAt")]
+    pub paid_at: String,
+    #[serde(rename = "partlyRefunded")]
+    pub partly_refunded: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewProductPage {
+    /// How many people bought it
+    pub buyers: i64,
+    /// The five latest, each once.
+    #[serde(rename = "latestBuyers")]
+    pub latest_buyers: Vec<OverviewProductBuyer>,
+    pub month: OverviewCatalogueMonth,
+    pub product: OverviewCatalogueProduct,
+    /// How many sales more than in the same stretch of last month, or fewer when negative. Null when nothing sold in it.
+    #[serde(rename = "salesChange", default)]
+    pub sales_change: Option<i64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct OverviewSale {
+    /// What the buyer paid, less refunds.
+    pub amount: String,
+    #[serde(rename = "buyerName", default)]
+    pub buyer_name: Option<String>,
+    #[serde(default)]
+    pub country: Option<String>,
+    pub currency: String,
+    #[serde(rename = "paidAt")]
+    pub paid_at: String,
+    #[serde(rename = "paymentId")]
+    pub payment_id: PaymentId,
+    #[serde(rename = "productName", default)]
+    pub product_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Payment {
     pub amount: String,
-    /// ISO 3166-1 alpha-2 country the buyer paid from, as the checkout recorded it. On the tenant payment list only; absent when no checkout recorded a country.
+    /// What became of a payment that failed, or that the buyer did not finish yet. On GET /billing/payments/{paymentID} only, while the status is `failed` or `pending`. `pending` with `linkActive` false: the link was turned off, so a card that was not sent yet no longer can be, and only a payment already under way still arrives.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attempt: Option<PaymentAttempt>,
+    /// ISO 3166-1 alpha-2 country the buyer paid from, as the checkout recorded it. On the tenant payment reads only; absent when no checkout recorded a country.
     #[serde(
         rename = "buyerCountry",
         default,
@@ -5528,6 +6187,13 @@ pub struct Payment {
     #[serde(rename = "createdAt")]
     pub created_at: String,
     pub currency: String,
+    /// ID of the payment that had already paid the same Order when this one was confirmed; absent on any other. A duplicate is refunded and never counted as sold. On the tenant's payment list and single read only.
+    #[serde(
+        rename = "duplicateOf",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub duplicate_of: Option<String>,
     /// When the charge first moved to `failed`. Distinct from the provider's own event clock, which later events move.
     #[serde(rename = "failedAt", default, skip_serializing_if = "Option::is_none")]
     pub failed_at: Option<String>,
@@ -5549,6 +6215,9 @@ pub struct Payment {
     )]
     pub invoice_url: Option<String>,
     pub method: PaymentMethod2,
+    /// `amount` less `refundedAmount`, present whenever that is, on the tenant's payment list and single read. For a confirmed payment that repeats no other, it is what the payments summary counts as sold.
+    #[serde(rename = "netAmount", default, skip_serializing_if = "Option::is_none")]
+    pub net_amount: Option<String>,
     /// Who paid, resolved through the invoice (its payer, else the customer of the product enrollment it bills). Present only on the tenant-facing dashboard reads — GET /billing/payments and GET /billing/payments/{paymentID}. Null when the invoice has no resolvable customer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub payer: Option<PaymentPayer>,
@@ -5587,9 +6256,34 @@ pub struct Payment {
         skip_serializing_if = "Option::is_none"
     )]
     pub refunded_amount: Option<String>,
+    /// What the payment sold. On GET /billing/payments/{paymentID} only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sale: Option<PaymentSale>,
     pub status: PaymentStatus,
     /// Whether this charge can still be released so the same invoice can be paid another way (ADR 0026) — true while it is pending, false once it confirmed or failed. Releasing cancels it at the provider where that is supported, and abandons it regardless where it is not. Transient: present on the create-charge response, not on later reads. The hosted checkout keeps the other payment methods clickable while it is true; treat a missing value as false.
     pub switchable: bool,
+}
+
+/// What became of a payment that failed, or that the buyer did not finish yet. On GET /billing/payments/{paymentID} only, while the status is `failed` or `pending`. `pending` with `linkActive` false: the link was turned off, so a card that was not sent yet no longer can be, and only a payment already under way still arrives.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PaymentAttempt {
+    #[serde(rename = "linkActive")]
+    pub link_active: bool,
+    /// The payment link the buyer tried on. Null outside a checkout.
+    #[serde(rename = "linkId", default)]
+    pub link_id: Option<String>,
+    /// The payment that settled it afterwards, when the buyer bought after all.
+    #[serde(rename = "paidPaymentId", default)]
+    pub paid_payment_id: Option<PaymentId>,
+    /// Another reminder can still go out: the checkout is open, the buyer did not ask to stop and the link has reminders on.
+    #[serde(rename = "reminderDue")]
+    pub reminder_due: bool,
+    /// The link's reminder setting now.
+    #[serde(rename = "remindersOn")]
+    pub reminders_on: bool,
+    /// Reminders that really went out to the buyer.
+    #[serde(rename = "remindersSent")]
+    pub reminders_sent: i64,
 }
 
 /// Body of payment.confirmed.
@@ -5612,6 +6306,22 @@ pub struct PaymentConfirmedData {
     pub payer_id: Option<CustomerId>,
     #[serde(rename = "paymentId")]
     pub payment_id: PaymentId,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PaymentCurrencyTotals {
+    pub currency: String,
+    pub payments: i64,
+    pub pending: String,
+    #[serde(rename = "pendingPayments")]
+    pub pending_payments: i64,
+    /// What failed or was charged back.
+    pub problem: String,
+    #[serde(rename = "problemPayments")]
+    pub problem_payments: i64,
+    pub sales: i64,
+    /// Confirmed payments less what was refunded. A payment that repeats another of the same Order is not a sale.
+    pub sold: String,
 }
 
 /// Body of payment.failed.
@@ -5687,6 +6397,8 @@ pub struct PaymentLink {
     /// The merchant's own name for the link. Internal: the buyer never sees it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub offer: Option<PaymentLinkOffer>,
     /// The price option the link sells (ADR 0062). Without a productVersionId, the link sells the option's current version at pay time, and stops selling when the option is archived.
     #[serde(rename = "optionId", default, skip_serializing_if = "Option::is_none")]
     pub option_id: Option<String>,
@@ -5733,7 +6445,7 @@ pub struct PaymentLinkChoice {
     pub option_id: String,
     #[serde(rename = "optionName")]
     pub option_name: String,
-    /// The option's current base price
+    /// The option's current base price, a decimal string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price: Option<String>,
     #[serde(rename = "pricingModel")]
@@ -5786,8 +6498,60 @@ pub struct PaymentLinkCreated {
     pub url: Option<String>,
 }
 
+/// What a link that sells one option charges now, as the checkout resolves it. On the link lists only; absent when that price is no longer sold, and on a link with `choices`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PaymentLinkOffer {
+    #[serde(rename = "billingCycle", default)]
+    pub billing_cycle: Option<PaymentLinkOfferBillingCycle>,
+    pub currency: String,
+    /// True on a link that keeps the price it was made with (`productVersionId`); false on one that follows the product's current price.
+    pub fixed: bool,
+    /// Decimal string; null when the price is by usage.
+    #[serde(default)]
+    pub price: Option<String>,
+    #[serde(rename = "pricingModel")]
+    pub pricing_model: PaymentLinkOfferPricingModel,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PaymentLinkOfferBillingCycle {
+    #[default]
+    #[serde(rename = "weekly")]
+    Weekly,
+    #[serde(rename = "monthly")]
+    Monthly,
+    #[serde(rename = "annual")]
+    Annual,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PaymentLinkOfferPricingModel {
+    #[default]
+    #[serde(rename = "subscription")]
+    Subscription,
+    #[serde(rename = "one_time")]
+    OneTime,
+    #[serde(rename = "usage")]
+    Usage,
+    #[serde(rename = "prepaid")]
+    Prepaid,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PaymentLinkProduct {
+    /// Once paid, Infi e-mails the buyer what opens the product: its download link or its license key. False, the merchant hands the access over.
+    #[serde(
+        rename = "accessByEmail",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub access_by_email: Option<bool>,
     /// Billing cycle of the same resolved version as price. Absent for a one-time offer.
     #[serde(
         rename = "billingCycle",
@@ -6005,6 +6769,7 @@ pub struct PaymentLinkView {
     pub success_url: Option<String>,
     #[serde(rename = "testMode")]
     pub test_mode: bool,
+    /// Absent while the buyer's country is unknown, as it is on the link's own read: the session's answer carries it (LinkCheckoutSession), zero on a free trial or a usage option.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totals: Option<CheckoutTotals>,
     /// Why this purchase cannot currently accept payment. Missing buyer country allows collecting contact first. Supplier country can also be missing, or the product may still require UK approval (ADR 0026). `buyer_country_sanctioned`: the declared buyer country is under comprehensive sanctions (product policy P.3); paying is refused with a 422 of the same code. `usage_needs_billing_cycle`: a usage option with no billing cycle, which a link cannot sell. Every sale is the UK Ltd's (ADR 0072).
@@ -6164,6 +6929,24 @@ pub struct PaymentReversedData {
     pub invoice_id: InvoiceId,
     #[serde(rename = "paymentId")]
     pub payment_id: PaymentId,
+}
+
+/// What the payment sold. On GET /billing/payments/{paymentID} only.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PaymentSale {
+    /// When the buyer's refund window closes. Null before the payment and when the sale has none, as a renewal.
+    #[serde(rename = "guaranteeEndsAt", default)]
+    pub guarantee_ends_at: Option<String>,
+    /// The first moment the sale can enter a payout: the minimum delay or the guarantee, whichever is longer. Null before the payment.
+    #[serde(rename = "payableFrom", default)]
+    pub payable_from: Option<String>,
+    /// Null on a bill that names no product.
+    #[serde(rename = "productId", default)]
+    pub product_id: Option<ProductId>,
+    #[serde(rename = "productName", default)]
+    pub product_name: Option<String>,
+    /// The payment renewed a subscription.
+    pub renewal: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -6513,10 +7296,12 @@ pub enum PlatformFeatureCatalogType {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PlatformFeatureInput {
     pub action: PlatformFeatureInputAction,
+    /// A boolean, or a limit: a JSON number from 0 up with at most 22 digits before the point (1e3 is 1000), null for unlimited.
     pub free: serde_json::Value,
     pub key: String,
     #[serde(rename = "meterId", default, skip_serializing_if = "Option::is_none")]
     pub meter_id: Option<String>,
+    /// A boolean, or a limit: a JSON number from 0 up with at most 22 digits before the point (1e3 is 1000), null for unlimited.
     pub scale: serde_json::Value,
     pub r#type: PlatformFeatureInputType,
 }
@@ -6553,7 +7338,7 @@ pub enum PlatformFeatureInputType {
 pub struct PortalBalance {
     /// Decimal.
     pub balance: String,
-    /// Path of the public checkout where the buyer can buy more of this balance: /pay/{slug}/links/{token}, the store's active link to a credit package granting this meter. Absent when the store sells none.
+    /// Full address of the public checkout where the buyer can buy more of this balance: the store's active link to a credit package granting this meter. Absent when the store sells none.
     #[serde(rename = "buyUrl", default, skip_serializing_if = "Option::is_none")]
     pub buy_url: Option<String>,
     /// Decimal; units debited from this balance in the previous period.
@@ -6638,9 +7423,15 @@ pub struct PortalOpenInvoice {
     pub id: InvoiceId,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub number: Option<String>,
-    /// Path of the public checkout for this invoice: /pay/{slug}/invoices/{id}.
+    /// The public checkout of this invoice: the path /pay/{slug}/invoices/{id}, or the page's full address in `StorePurchases`.
     #[serde(rename = "payUrl")]
     pub pay_url: String,
+    #[serde(
+        rename = "subscriptionId",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub subscription_id: Option<SubscriptionId>,
     /// Decimal.
     pub total: String,
 }
@@ -6805,6 +7596,8 @@ pub struct PortalSubscription {
     pub canceled_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub card: Option<PortalCard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
     pub id: SubscriptionId,
     #[serde(
         rename = "nextBillingDate",
@@ -6812,6 +7605,9 @@ pub struct PortalSubscription {
         skip_serializing_if = "Option::is_none"
     )]
     pub next_billing_date: Option<String>,
+    /// Decimal; what each period costs before usage. Absent when it is all usage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price: Option<String>,
     #[serde(rename = "productName")]
     pub product_name: String,
     pub status: String,
@@ -6936,7 +7732,7 @@ pub struct PriceDimensionsValuesItem {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub unit_amount: Option<String>,
+    pub unit_amount: Option<DecimalInput>,
     pub value: String,
 }
 
@@ -6976,7 +7772,7 @@ pub struct PriceInput {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub unit_amount: Option<String>,
+    pub unit_amount: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -7020,6 +7816,9 @@ pub enum PriceModel {
 pub struct PriceOption {
     /// Sells to nobody new.
     pub archived: bool,
+    /// The price of an option never published: nobody buys it, and publishing sells all of it. Absent once the option has a `version`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub draft: Option<Version>,
     /// Left off the store page and the product page; it still sells through its own link.
     pub hidden: bool,
     pub id: String,
@@ -7028,7 +7827,7 @@ pub struct PriceOption {
     pub is_default: bool,
     pub name: String,
     pub position: i64,
-    /// What the current version charges per meter (its meter prices).
+    /// What the current version, or the `draft`, charges per meter (its meter prices).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<Vec<Price>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7040,7 +7839,7 @@ pub struct PriceOption {
 pub struct PriceOptionInput {
     /// Decimal string.
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     #[serde(
         rename = "billingCycle",
         default,
@@ -7053,7 +7852,7 @@ pub struct PriceOptionInput {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub commitment_amount: Option<String>,
+    pub commitment_amount: Option<DecimalInput>,
     /// ISO 4217 code. A physical product sells only in BRL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub currency: Option<String>,
@@ -7122,16 +7921,16 @@ pub struct PriceTier {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub flat_amount: Option<String>,
+    pub flat_amount: Option<DecimalInput>,
     /// Units per package; package model only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub size: Option<String>,
+    pub size: Option<DecimalInput>,
     /// Decimal string. Required.
     #[serde(rename = "unitAmount")]
-    pub unit_amount: String,
+    pub unit_amount: DecimalInput,
     /// Inclusive cumulative upper bound, decimal string. Absent or null: the unbounded last band.
     #[serde(rename = "upTo", default, skip_serializing_if = "Option::is_none")]
-    pub up_to: Option<String>,
+    pub up_to: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -7253,7 +8052,7 @@ pub struct ProductDraftContent {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductDraftPricing {
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     #[serde(
         rename = "billingCycle",
         default,
@@ -7322,7 +8121,7 @@ pub struct ProductOffer {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductOfferAllowance {
     /// Positive whole quantity of service units.
-    pub quantity: String,
+    pub quantity: DecimalInput,
     pub unit: String,
 }
 
@@ -7332,7 +8131,7 @@ pub struct ProductOfferUsage {
     pub unit: String,
     /// Nonnegative decimal with at most eight fractional places.
     #[serde(rename = "unitAmount")]
-    pub unit_amount: String,
+    pub unit_amount: DecimalInput,
     /// Optional integration metadata. Metering sums each event's value; this does not extract an arbitrary JSON field.
     #[serde(
         rename = "valueProperty",
@@ -7359,7 +8158,7 @@ pub struct ProductOfferValues {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allowance: Option<ProductOfferAllowance>,
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     #[serde(
         rename = "billingCycle",
         default,
@@ -7518,6 +8317,13 @@ impl Default for PublicPaymentOption {
 /// Safe public polling projection. It intentionally excludes PSP references, payer identity, decline details and transient browser-action material.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PublicPaymentStatus {
+    /// Where the buyer downloads what this payment bought. Whoever holds it downloads the product. Only the checkout session's payment status carries it, to the page that opened the session and sends its `X-Checkout-Download-Secret`, while the payment is `confirmed` and for one hour after it; an invoice's payment status never does, because an invoice's address is shared as a receipt. Absent when the product has nothing to download or the access was revoked.
+    #[serde(
+        rename = "downloadUrl",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub download_url: Option<String>,
     pub id: PaymentId,
     #[serde(rename = "invoiceStatus")]
     pub invoice_status: String,
@@ -7588,7 +8394,7 @@ pub struct PublicStripeElementsPaymentOption {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PublicSubscription {
-    /// The option's recurring price
+    /// The option's recurring price, a decimal string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub amount: Option<String>,
     #[serde(rename = "billingCycle")]
@@ -7752,6 +8558,47 @@ pub struct PublishVersionRequest {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Purchase {
+    /// The product's first image.
+    #[serde(rename = "coverUrl", default, skip_serializing_if = "Option::is_none")]
+    pub cover_url: Option<String>,
+    pub downloads: Vec<PortalDownload>,
+    /// The order's, the subscription's, or the key's own id.
+    pub id: String,
+    pub kind: PurchaseKind,
+    pub licenses: Vec<License>,
+    /// Paid charges, newest first: one per period on a subscription.
+    pub orders: Vec<PortalOrder>,
+    /// One per product; empty on a charge that names none.
+    #[serde(rename = "productNames")]
+    pub product_names: Vec<String>,
+    #[serde(rename = "purchasedAt")]
+    pub purchased_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subscription: Option<PortalSubscription>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PurchaseKind {
+    #[default]
+    #[serde(rename = "one_time")]
+    OneTime,
+    #[serde(rename = "subscription")]
+    Subscription,
+    /// A value this version of the SDK does not know yet.
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct PurchasesSession {
+    #[serde(rename = "expiresAt")]
+    pub expires_at: String,
+    #[serde(rename = "maskedEmail")]
+    pub masked_email: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct PutDeliverableRequest {
     #[serde(
         rename = "contentType",
@@ -7790,9 +8637,9 @@ pub struct PutTopupPolicyRequest {
     /// A meter the customer's product declares.
     pub meter: String,
     /// Units bought each time (decimal, more than 0).
-    pub quantity: String,
+    pub quantity: DecimalInput,
     /// Buy when the balance falls below this many units (decimal, 0 or more).
-    pub threshold: String,
+    pub threshold: DecimalInput,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -7828,7 +8675,7 @@ pub struct RateCardInput {
         default,
         skip_serializing_if = "Option::is_none"
     )]
-    pub unit_amount: Option<String>,
+    pub unit_amount: Option<DecimalInput>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -7883,6 +8730,9 @@ pub struct ReceivingCurrencyBalance {
     pub available: String,
     pub currency: String,
     pub held: String,
+    /// Only while not requestPayouts: what the next fortnightly payout pays of what is released by now, after the debt or the credit (`receivable`); zero when the debt takes it all. Debt in another currency is not counted: the run may take it too, at the rate of that moment.
+    #[serde(rename = "nextPays", default, skip_serializing_if = "Option::is_none")]
+    pub next_pays: Option<String>,
     /// Transferred by BR provider; UK lifetime sent beneficiary amount in its actual currency.
     pub paid: String,
     /// BR waiting funds; UK unassigned accrued entitlement awaiting release or cycle.
@@ -7892,13 +8742,32 @@ pub struct ReceivingCurrencyBalance {
     pub processing: Option<String>,
     /// Positive debt, negative credit. Kept separate from a future cash forecast.
     pub receivable: String,
-    /// Only while requestPayouts: what a request would pay now, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).
+    /// What a payout made now would take, before the debt (14 days and the guarantee past, funds available, no refund or dispute open).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub releasable: Option<String>,
+    /// The rest of pending, which is not released yet. releasable + reserveOnRequest + releasing = pending.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub releasing: Option<String>,
+    /// Only while requestPayouts: what a request would pay now, after the debt or the credit (`receivable`); zero when the debt takes it all. Refused all the same while a payout in the currency is open.
+    #[serde(
+        rename = "requestPays",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub request_pays: Option<String>,
     #[serde(default)]
     pub reserve: Option<String>,
+    /// What that same payout would hold as the reserve.
+    #[serde(
+        rename = "reserveOnRequest",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reserve_on_request: Option<String>,
     #[serde(default)]
     pub review: Option<String>,
+    /// Everything owed and not sent: pending, available, review, held, processing and reserve. The debt (`receivable`) is not taken off.
+    pub total: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -8025,7 +8894,7 @@ pub struct SalesSummary {
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct SalesSummaryCurrenciesItem {
-    /// What buyers paid
+    /// What buyers paid, tax included.
     pub charged: String,
     pub currency: String,
     /// The part of the net waiting for something before it accrues.
@@ -8074,7 +8943,7 @@ pub struct SaveProductOfferRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allowance: Option<ProductOfferAllowance>,
     #[serde(rename = "basePrice", default, skip_serializing_if = "Option::is_none")]
-    pub base_price: Option<String>,
+    pub base_price: Option<DecimalInput>,
     #[serde(
         rename = "billingCycle",
         default,
@@ -8496,6 +9365,26 @@ pub struct StoreAffiliate {
     pub referrals: i64,
     pub slug: String,
     pub status: AffiliateStatus,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StorePurchases {
+    /// Open charges. `payUrl` is absolute here.
+    pub bills: Vec<PortalOpenInvoice>,
+    #[serde(rename = "hasBalances")]
+    pub has_balances: bool,
+    #[serde(rename = "hasPaymentMethods")]
+    pub has_payment_methods: bool,
+    pub name: String,
+    pub purchases: Vec<Purchase>,
+    pub slug: String,
+    /// The store's published support address; absent when it has none.
+    #[serde(
+        rename = "supportEmail",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub support_email: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -9144,6 +10033,18 @@ pub struct Tenant {
     pub updated_at: String,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TenantPaymentsSummary {
+    pub currencies: Vec<PaymentCurrencyTotals>,
+    /// Every payment the filters match, in any currency.
+    pub payments: i64,
+    #[serde(rename = "pendingPayments")]
+    pub pending_payments: i64,
+    /// Payments that failed or were charged back.
+    #[serde(rename = "problemPayments")]
+    pub problem_payments: i64,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TenantStatus {
     #[default]
@@ -9363,7 +10264,7 @@ pub struct UsageEvent {
     pub timestamp: Option<String>,
     /// Decimal string.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub value: Option<String>,
+    pub value: Option<DecimalInput>,
 }
 
 /// Per-meter usage totals for a customer over a window.
@@ -9486,7 +10387,7 @@ pub struct VersionConsumption {
 pub struct VersionConsumptionInput {
     /// Decimal string, at most 8 decimal places. Null never cuts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub floor: Option<String>,
+    pub floor: Option<DecimalInput>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rates: Option<Vec<ConsumptionRate>>,
     #[serde(
@@ -9500,7 +10401,7 @@ pub struct VersionConsumptionInput {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct VersionGrant {
     /// Decimal string quantity to credit.
-    pub amount: String,
+    pub amount: DecimalInput,
     /// Catalog meter key (e.g. tokens). credits aliases the legacy CRD pool.
     pub meter: String,
     /// cycle = period open/renew; payment = payment.confirmed.
@@ -9567,7 +10468,7 @@ pub struct WalletBalances {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WalletMutationRequest {
     /// Decimal string.
-    pub amount: String,
+    pub amount: DecimalInput,
     /// Credit only (#432). A future instant after which what is left of this grant is taken off the balance by the worker. Debits spend the soonest-expiring credit first.
     #[serde(rename = "expiresAt", default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
@@ -9597,7 +10498,7 @@ pub struct WalletUnitPrice {
     pub meter_id: String,
     /// Positive decimal string, at most 8 decimal places.
     #[serde(rename = "unitAmount")]
-    pub unit_amount: String,
+    pub unit_amount: DecimalInput,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -9771,10 +10672,17 @@ pub enum WebhookSubscriptionStatus {
     Unknown,
 }
 
-/// Present when the charge needs the buyer to waive withdrawal (plan 6f): the page shows `text` beside a box the buyer ticks before paying, and sends `withdrawalWaiver: true`. In Portuguese (`wd-v1`) for a buyer from Brazil or of unknown country, in English (`wd-v1-en`) for any other. New Orders get `wd-v2` (`wd-v2-en`): the box carries the short `summary` and `text`, the full wording, opens from a link; the Order records both.
+/// Present when the charge needs the buyer to waive withdrawal (plan 6f). The waiver is in the pay button (`wd-v3`, 2026-12-16): the page labels the button `buttonLabel`, shows `summary` under it, opens `text` (the full wording) from the right of withdrawal it names, and sends the charge with `withdrawalWaiver: true` when the button is clicked, before confirming the payment. In Portuguese (`wd-v3`) for a buyer from Brazil or of unknown country, in English (`wd-v3-en`) for any other. The Order records `summary` and `text`. Older Orders keep `wd-v1` or `wd-v2`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct WithdrawalWaiver {
-    /// The short line beside the box (wd-v2 only).
+    /// The pay button's label.
+    #[serde(
+        rename = "buttonLabel",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub button_label: Option<String>,
+    /// The line under the pay button; it names `buttonLabel`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
     pub text: String,
